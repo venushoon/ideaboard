@@ -185,39 +185,97 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-/* ── 4-1. 이미지 캡처 ── */
+/* ── 4-1. 이미지 캡처: 스크롤해야 보이는 부분까지 보드 전체를 저장 ── */
+// 기기가 만들 수 있는 이미지 크기를 넘으면 빈 파일이 되므로 배율을 낮춥니다
+const safeScale = (w, h) => {
+    const maxArea = matchMedia('(pointer: coarse)').matches ? 16e6 : 100e6;
+    return Math.min(1.5, 16000 / w, 16000 / h, Math.sqrt(maxArea / (w * h)));
+};
+
+// html2canvas는 object-fit을 지원하지 않아 세로 사진이 납작해집니다.
+// 캡처용 복사본의 사진을 같은 크기의 배경 그림(cover)으로 바꿔 화면과 똑같이 나오게 합니다.
+const swapPhotosForCapture = (root, heights) => {
+    root.querySelectorAll('.post-img').forEach((img, i) => {
+        const box = img.ownerDocument.createElement('div');
+        box.className = 'post-img';
+        box.style.height = `${heights[i]}px`;
+        box.style.background = `url("${img.src}") center / cover no-repeat`;
+        img.replaceWith(box);
+    });
+};
+const photoHeights = root => [...root.querySelectorAll('.post-img')].map(img => img.offsetHeight);
+
 window.downloadImage = async () => {
     window.showToast("고화질 이미지 생성 중...");
     try {
         const boardEl = document.getElementById('board');
-        const origWidth = boardEl.style.minWidth;
-        const origHeight = boardEl.style.minHeight;
-        
-        if(window.currentLayout === 'canvas') {
-            boardEl.style.minWidth = boardEl.scrollWidth + 'px';
-            boardEl.style.minHeight = boardEl.scrollHeight + 'px';
-        }
-
-        const canvas = await html2canvas(boardEl, { 
-            scale: 1.5, 
-            useCORS: true, 
-            backgroundColor: document.body.style.backgroundColor || '#f9fafb'
-        });
-        
-        if(window.currentLayout === 'canvas') {
-            boardEl.style.minWidth = origWidth;
-            boardEl.style.minHeight = origHeight;
-        }
+        const layout = window.currentLayout;
+        const fullW = boardEl.scrollWidth, fullH = boardEl.scrollHeight;
+        const heights = photoHeights(boardEl);
+        const options = {
+            scale: 1.5,
+            useCORS: true,
+            backgroundColor: document.body.style.backgroundColor || '#f9fafb',
+            // 화면은 그대로 두고, 캡처용 복사본만 전체 크기로 펼칩니다
+            onclone: (doc, el) => {
+                const style = doc.createElement('style');
+                style.textContent = `
+                    #board { overflow: visible !important; flex: none !important; }
+                    #board .post-it { animation: none !important; transition: none !important; }
+                    #board:not([data-layout="canvas"]) .comment-list { max-height: none !important; overflow: visible !important; }
+                    #board[data-layout="column"] { width: max-content !important; min-width: 100vw; height: auto !important; min-height: 100vh; }
+                    #board[data-layout="column"] .column-wrap { height: auto !important; }
+                    #board[data-layout="column"] .column-body { flex: none !important; overflow: visible !important; }`;
+                doc.head.appendChild(style);
+                swapPhotosForCapture(el, heights);
+                if (layout === 'canvas') {
+                    el.style.setProperty('width', fullW + 'px', 'important');
+                    el.style.setProperty('height', fullH + 'px', 'important');
+                } else if (layout === 'wall') {
+                    // 휴대폰에서 저장해도 한 줄로 길어지지 않게 넓게 펼치고, 글이 많으면 더 넓힙니다
+                    let width = Math.max(el.clientWidth, 1280), height;
+                    do {
+                        el.style.setProperty('width', width + 'px', 'important');
+                        height = layoutMasonry(el);
+                        width += 304;
+                    } while (height > 10000 && width < 6000);
+                    el.style.setProperty('height', height + 'px', 'important');
+                }
+                options.scale = safeScale(el.offsetWidth, el.offsetHeight); // html2canvas는 onclone 뒤에 scale을 읽습니다
+            }
+        };
+        const canvas = await html2canvas(boardEl, options);
+        const url = canvas.toDataURL('image/jpeg', 0.8);
+        if (!url.startsWith('data:image/jpeg')) throw new Error('board too large to capture');
 
         const link = document.createElement('a');
         link.download = `아이디어보드_${Date.now()}.jpg`;
-        link.href = canvas.toDataURL('image/jpeg', 0.8); 
+        link.href = url;
         link.click();
         window.closeModal('shareModal');
-    } catch(e) { window.showToast("이미지 저장 실패"); }
+    } catch(e) { console.error(e); window.showToast("이미지 저장 실패"); }
 };
 
+// 담벼락 배치. 가장 아래 글의 끝 위치를 돌려줍니다
+function layoutMasonry(board) {
+    const colWidth = 280; const gap = 24; const hPadding = 32;
+    const cols = Math.max(1, Math.floor((board.clientWidth - (hPadding * 2) + gap) / (colWidth + gap)));
+    const totalWidth = cols * colWidth + (cols - 1) * gap;
+    const offsetX = (board.clientWidth - totalWidth) / 2;
+    const colHeights = Array(cols).fill(130);
+    board.querySelectorAll('.post-it').forEach(post => {
+        const minCol = colHeights.indexOf(Math.min(...colHeights));
+        post.style.left = `${offsetX + minCol * (colWidth + gap)}px`;
+        post.style.top = `${colHeights[minCol]}px`;
+        colHeights[minCol] += post.offsetHeight + gap;
+    });
+    return Math.max(...colHeights);
+}
+
 /* ── 4-2. 스마트 PDF 엔진 ── */
+const PDF_PAGE_W = 720;
+const PDF_PAGE_H = 1018; // 720px 폭에서 A4 비율(297/210)에 맞는 높이
+
 window.downloadPDF = async () => {
     const tWrap = document.getElementById('pdfTextWrap'); const iWrap = document.getElementById('pdfIconWrap');
     const origText = tWrap.textContent; tWrap.textContent = '문서 최적화 중…'; iWrap.textContent = '⏳';
@@ -236,50 +294,50 @@ window.downloadPDF = async () => {
         pdfContainer.style.cssText = 'position:absolute; top:0; left:0; z-index:-100; opacity:0; pointer-events:none; width:800px; padding:40px; background:white;';
         document.body.appendChild(pdfContainer);
 
-        const PAGE_MAX_HEIGHT = 1050; 
-        let pageNum = 1;
-        let currentPage = createPdfVerticalPage(boardTitle, pageNum);
-        pdfContainer.appendChild(currentPage);
-        
-        let leftCol = currentPage.querySelector('.col-left');
-        let rightCol = currentPage.querySelector('.col-right');
+        let page, leftCol, rightCol;
+        const newPage = () => {
+            page = createPdfVerticalPage(boardTitle);
+            pdfContainer.appendChild(page);
+            leftCol = page.querySelector('.col-left');
+            rightCol = page.querySelector('.col-right');
+        };
+        const overflows = () => page.offsetHeight > PDF_PAGE_H;
+        newPage();
 
         for (const post of posts) {
             const clone = post.cloneNode(true);
-            const btns = clone.querySelector('.post-btns'); if(btns) btns.remove();
-            const cInput = clone.querySelector('.comment-input'); if(cInput) cInput.remove();
-            clone.style.cssText = 'position:relative; width:100%; margin-bottom:20px; break-inside:avoid; border:1px solid #eee; box-shadow:0 1px 3px rgba(0,0,0,0.05);';
+            clone.querySelector('.post-btns')?.remove();
+            clone.querySelectorAll('.comment-input, .comment-del').forEach(el => el.remove());
+            clone.style.cssText = `position:relative; width:100%; margin-bottom:20px; animation:none; border:1px solid #eee; box-shadow:0 1px 3px rgba(0,0,0,0.05); background-color:${post.style.backgroundColor || '#ffffff'};`;
+            const comments = clone.querySelector('.comment-list');
+            if (comments) comments.style.cssText = 'max-height:none; overflow:visible;';
 
-            if (leftCol.offsetHeight <= rightCol.offsetHeight) leftCol.appendChild(clone);
-            else rightCol.appendChild(clone);
+            if (rightCol.style.display === 'none') newPage(); // 앞쪽이 긴 글 전용 쪽이면 새 쪽에서 시작
+            (leftCol.offsetHeight <= rightCol.offsetHeight ? leftCol : rightCol).appendChild(clone);
+            // 사진 높이가 정해진 뒤에 재야 쪽 나눔이 맞습니다
+            await Promise.all([...clone.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
 
-            if (currentPage.offsetHeight > PAGE_MAX_HEIGHT) {
-                const overItem = clone;
-                overItem.remove(); 
-                
-                pageNum++;
-                currentPage = createPdfVerticalPage(boardTitle, pageNum);
-                pdfContainer.appendChild(currentPage);
-                leftCol = currentPage.querySelector('.col-left');
-                rightCol = currentPage.querySelector('.col-right');
-                
-                leftCol.appendChild(overItem);
+            if (overflows()) {
+                clone.remove();
+                if (page.querySelector('.post-it')) newPage();
+                leftCol.appendChild(clone);
+                if (overflows()) rightCol.style.display = 'none'; // 한 단에 안 들어가는 긴 글은 전체 폭으로
             }
         }
 
+        swapPhotosForCapture(pdfContainer, photoHeights(pdfContainer));
+
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
-        const pages = pdfContainer.querySelectorAll('.pdf-v-page');
-
-        for (let i = 0; i < pages.length; i++) {
-            const canvas = await html2canvas(pages[i], { scale: 1.5, useCORS: true });
-            const imgData = canvas.toDataURL('image/jpeg', 0.75); 
-            const imgProps = doc.getImageProperties(imgData);
-            const pdfWidth = doc.internal.pageSize.getWidth();
-            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-
-            if (i > 0) doc.addPage();
-            doc.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
+        let pageCount = 0;
+        for (const p of pdfContainer.querySelectorAll('.pdf-v-page')) {
+            p.querySelector('.pdf-page-num').textContent = `Page ${pageCount + 1}`;
+            const canvas = await html2canvas(p, { scale: safeScale(p.offsetWidth, p.offsetHeight), useCORS: true });
+            for (const part of sliceForA4(canvas)) {
+                if (pageCount > 0) doc.addPage();
+                doc.addImage(part.toDataURL('image/jpeg', 0.75), 'JPEG', 0, 0, 210, 210 * part.height / part.width, undefined, 'FAST');
+                pageCount++;
+            }
         }
 
         doc.save(`[보관용]_${boardTitle}_${Date.now()}.pdf`);
@@ -296,21 +354,56 @@ window.downloadPDF = async () => {
     }
 };
 
-function createPdfVerticalPage(title, num) {
+// A4보다 긴 쪽을 여러 장으로 나눕니다. 글자가 잘리지 않게 줄 사이(위아래가 똑같은 행)를 찾아 자릅니다.
+function sliceForA4(canvas) {
+    const scale = canvas.width / PDF_PAGE_W;
+    const maxH = Math.ceil(PDF_PAGE_H * scale);
+    if (canvas.height <= maxH + 2) return [canvas];
+    const ctx = canvas.getContext('2d');
+    const parts = [];
+    const topMargin = Math.round(28 * scale); // 이어지는 장의 위쪽 여백
+    let y = 0;
+    while (canvas.height - y > 40 * scale) { // 마지막 40px은 아래 여백
+        const top = y > 0 ? topMargin : 0;
+        let end = Math.min(y + maxH - top, canvas.height);
+        if (end < canvas.height) {
+            const look = Math.floor(120 * scale);
+            const px = new Uint32Array(ctx.getImageData(0, end - look, canvas.width, look).data.buffer);
+            const sameAsAbove = r => {
+                const a = r * canvas.width;
+                for (let i = 0; i < canvas.width; i++) if (px[a + i] !== px[a - canvas.width + i]) return false;
+                return true;
+            };
+            for (let r = look - 1; r > 3; r--) {
+                if (sameAsAbove(r) && sameAsAbove(r - 1) && sameAsAbove(r - 2)) { end = end - look + r; break; }
+            }
+        }
+        const part = document.createElement('canvas');
+        part.width = canvas.width; part.height = top + end - y;
+        const pctx = part.getContext('2d');
+        pctx.fillStyle = '#ffffff'; pctx.fillRect(0, 0, part.width, part.height);
+        pctx.drawImage(canvas, 0, y, canvas.width, end - y, 0, top, canvas.width, end - y);
+        parts.push(part);
+        y = end;
+    }
+    return parts;
+}
+
+function createPdfVerticalPage(title) {
     const page = document.createElement('div');
     page.className = 'pdf-v-page';
-    page.style.cssText = 'width:720px; min-height:1000px; background:white; margin-bottom:50px; padding:20px; font-family: Pretendard, sans-serif;';
+    page.style.cssText = `width:${PDF_PAGE_W}px; min-height:${PDF_PAGE_H}px; background:white; margin-bottom:50px; padding:20px; font-family: Pretendard, sans-serif;`;
     page.innerHTML = `
         <div style="border-bottom:3px solid #333; padding-bottom:10px; margin-bottom:30px; display:flex; justify-content:space-between; align-items:center;">
             <h1 style="margin:0; font-size:24px; color:#111;">${window.escapeHtml(title)}</h1>
             <div style="text-align: right; color: #666;">
-                <span style="font-weight:bold;">Page ${num}</span><br>
+                <span class="pdf-page-num" style="font-weight:bold;"></span><br>
                 <span style="font-size:12px;">${new Date().toLocaleString('ko-KR')}</span>
             </div>
         </div>
         <div style="display:flex; gap:24px; align-items:flex-start;">
-            <div class="col-left" style="flex:1; display:flex; flex-direction:column;"></div>
-            <div class="col-right" style="flex:1; display:flex; flex-direction:column;"></div>
+            <div class="col-left" style="flex:1; min-width:0; display:flex; flex-direction:column;"></div>
+            <div class="col-right" style="flex:1; min-width:0; display:flex; flex-direction:column;"></div>
         </div>
     `;
     return page;
@@ -372,7 +465,9 @@ window.compressImage = (file) => new Promise((resolve, reject) => {
             if (width > MAX_WIDTH) { height = Math.round((height * MAX_WIDTH) / width); width = MAX_WIDTH; }
             const canvas = document.createElement('canvas');
             canvas.width = width; canvas.height = height;
-            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, width, height); // JPEG는 투명색이 없어 비워 두면 검게 나옵니다
+            ctx.drawImage(img, 0, 0, width, height);
             const url = canvas.toDataURL('image/jpeg', 0.8);
             if (!url.startsWith('data:image/jpeg')) throw new Error('image too large to convert');
             resolve(url);
@@ -497,7 +592,7 @@ window.getYoutubeId = function(url) {
 // 6. Firebase 연동 및 하이브리드 로그인/마스터 관리 로직
 // ─────────────────────────────────────────────
 import { initializeApp }    from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getDatabase, ref, onValue, set, update, push, remove, get, onChildAdded, onChildChanged, onChildRemoved, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { getDatabase, ref, onValue, set, update, push, remove, get, onChildAdded, onChildChanged, onChildRemoved, query, orderByChild, equalTo, limitToFirst } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 /* 🔥 주의: 선생님의 Firebase 설정값으로 변경해주세요! */
@@ -647,7 +742,7 @@ onAuthStateChanged(auth, (user) => {
         }
 
         if (currentBoardId) {
-            initBoardApp();
+            openBoard(user);
         } else if (!user.isAnonymous) {
             initLobbyApp();
         } else {
@@ -831,8 +926,42 @@ function initLobbyApp() {
     };
 }
 
+// ── 보드 열기: 있는 보드인지, 휴지통에 있지 않은지 먼저 확인 ──
+async function leaveBoard(title, message, icon) {
+    await window.customDialog('alert', title, message, icon);
+    window.location.href = window.location.href.split('?')[0].split('#')[0];
+}
+
+// get()은 연결이 늦으면 실패할 수 있어, 연결될 때까지 기다리는 onValue로 한 번만 읽습니다
+const readOnce = (target) => new Promise((resolve, reject) => onValue(target, resolve, reject, { onlyOnce: true }));
+
+async function openBoard(user) {
+    const slowNotice = setTimeout(() => window.showToast('보드에 연결하고 있어요. 잠시만 기다려 주세요.'), 4000);
+    let meta;
+    try {
+        meta = (await readOnce(ref(db, `board_meta/${currentBoardId}`))).val();
+        // 예전 보드는 board_meta가 없을 수 있으므로 내용까지 없을 때만 없는 보드로 봅니다
+        if (!meta && !(await readOnce(query(ref(db, `boards/${currentBoardId}`), limitToFirst(1)))).exists()) {
+            await leaveBoard('보드를 찾을 수 없어요', '주소가 잘못되었거나 삭제된 보드예요.', '🔍');
+            return;
+        }
+    } catch (e) {
+        console.error(e);
+        await window.customDialog('alert', '보드를 열지 못했어요', '인터넷 연결을 확인하고 [확인]을 누르면 다시 시도해요.', '⚠️');
+        window.location.reload();
+        return;
+    } finally { clearTimeout(slowNotice); }
+    const canOpenTrash = meta?.ownerUid === user.uid || user.email === MASTER_ADMIN_EMAIL;
+    if (meta?.deletedAt && !canOpenTrash) {
+        await leaveBoard('닫힌 보드예요', '선생님이 이 보드를 휴지통으로 옮겼어요.', '🗑️');
+        return;
+    }
+    initBoardApp(meta, canOpenTrash);
+    if (meta?.deletedAt) window.showToast('휴지통에 있는 보드예요. 학생은 들어올 수 없어요.');
+}
+
 // ── 보드 앱 ──
-function initBoardApp() {
+function initBoardApp(boardMeta, canOpenTrash) {
   document.getElementById('loginView').style.display = 'none';
   document.getElementById('lobbyView').style.display = 'none';
   document.getElementById('appView').style.display   = 'flex';
@@ -857,22 +986,8 @@ function initBoardApp() {
   window.applyMasonry = () => {
       if (window.currentLayout !== 'wall') return;
       const board = document.getElementById('board');
-      const posts = Array.from(board.querySelectorAll('.post-it'));
-      if (posts.length === 0) return;
-
-      const colWidth = 280; const gap = 24; const hPadding = 32;
-      let cols = Math.floor((board.clientWidth - (hPadding * 2) + gap) / (colWidth + gap));
-      if (cols < 1) cols = 1;
-      const totalWidth = cols * colWidth + (cols - 1) * gap;
-      const offsetX = (board.clientWidth - totalWidth) / 2;
-      const colHeights = Array(cols).fill(130); 
-
-      posts.forEach(post => {
-          const minCol = colHeights.indexOf(Math.min(...colHeights));
-          post.style.left = `${offsetX + minCol * (colWidth + gap)}px`;
-          post.style.top = `${colHeights[minCol]}px`;
-          colHeights[minCol] += post.offsetHeight + gap;
-      });
+      if (!board.querySelector('.post-it')) return;
+      const bottom = layoutMasonry(board);
 
       let spacer = document.getElementById('masonry-spacer');
       if (!spacer) {
@@ -880,7 +995,7 @@ function initBoardApp() {
           spacer.style.position = 'absolute'; spacer.style.width = '1px'; spacer.style.visibility = 'hidden';
           board.appendChild(spacer);
       }
-      spacer.style.top = `${Math.max(...colHeights) + 140}px`;
+      spacer.style.top = `${bottom + 140}px`;
   };
 
   window.updateCanvasSize = () => {
@@ -922,9 +1037,19 @@ function initBoardApp() {
   };
   ensureName();
 
-  update(metaRef, { updatedAt: Date.now() });
+  const currentBoardMeta = boardMeta || {};
+  const touchBoard = () => { if (boardMeta) update(metaRef, { updatedAt: Date.now() }).catch(e => console.warn(e)); };
+  touchBoard();
 
-  let currentBoardMeta = {};
+  // 보고 있는 동안 휴지통으로 옮겨지면 참여자를 내보냅니다
+  if (!canOpenTrash) {
+      let leaving = false;
+      onValue(ref(db, `board_meta/${currentBoardId}/deletedAt`), snap => {
+          if (!snap.exists() || leaving) return;
+          leaving = true;
+          leaveBoard('닫힌 보드예요', '선생님이 이 보드를 휴지통으로 옮겼어요.', '🗑️');
+      });
+  }
 
   function isBoardOwner() {
       return !!(currentUserUid && currentBoardMeta.ownerUid && currentUserUid === currentBoardMeta.ownerUid);
@@ -937,27 +1062,11 @@ function initBoardApp() {
       return p.authorUid ? (p.authorUid === currentUserUid || isBoardOwner()) : isBoardOwner();
   }
 
-  function refreshPostPermissions() {
-      Object.keys(localPosts).forEach(pid => {
-          const el = localPosts[pid]; const p = allPostsData[pid];
-          if (!el || !p) return;
-          const btns = el.querySelector('.post-btns');
-          if (btns) btns.style.display = canManagePost(p) ? '' : 'none';
-      });
+  document.getElementById('displayRoomCode').textContent = currentBoardMeta.roomCode || '—';
+  // 방장이 아니면 설정(⚙️) 진입점 숨기기
+  if (!isBoardOwner()) {
+      document.querySelectorAll('.nav-icon-btn').forEach(btn => btn.style.display = 'none');
   }
-
-  get(metaRef).then(metaSnap => {
-      currentBoardMeta = metaSnap.val() || {};
-      if (currentBoardMeta.roomCode) {
-          const el = document.getElementById('displayRoomCode');
-          if(el) el.textContent = currentBoardMeta.roomCode;
-      }
-      // 방장이 아니면 설정(⚙️) 진입점 숨기기
-      if (!isBoardOwner()) {
-          document.querySelectorAll('.nav-icon-btn').forEach(btn => btn.style.display = 'none');
-      }
-      refreshPostPermissions();
-  });
 
   onValue(settingsRef, snap => {
     const s = snap.val() || {};
@@ -965,7 +1074,10 @@ function initBoardApp() {
     document.getElementById('boardTitleText').textContent = bTitle;
     
     if(document.activeElement.id !== 'sbTitleInput') document.getElementById('sbTitleInput').value = bTitle;
-    const bDesc = s.description || `설명이 없습니다.`;
+    // 예전에는 안내 문구가 설명으로 함께 저장되었으므로 빈 값으로 봅니다
+    const bDesc = !s.description || s.description === '설명이 없습니다.' ? '' : String(s.description);
+    const descEl = document.getElementById('boardDescLine');
+    descEl.textContent = bDesc; descEl.title = bDesc; descEl.style.display = bDesc ? '' : 'none';
     if(document.activeElement.id !== 'sbDescInput') document.getElementById('sbDescInput').value = bDesc;
     
     if (isBoardOwner()) update(metaRef, { title: bTitle });
@@ -991,8 +1103,8 @@ function initBoardApp() {
     const bg = s.bgColor || '#f9fafb';
     document.body.style.backgroundColor = bg;
     document.getElementById('bgSelect').value = bg;
-    if(bg === '#111827') { document.body.style.color = 'white'; document.querySelector('.board-title-text').style.color='white'; document.querySelector('.board-desc-text').style.color='#9ca3af';} 
-    else { document.body.style.color = ''; document.querySelector('.board-title-text').style.color=''; document.querySelector('.board-desc-text').style.color='';}
+    if(bg === '#111827') { document.body.style.color = 'white'; document.querySelector('.board-title-text').style.color='white'; document.querySelectorAll('.board-desc-text').forEach(el => el.style.color='#9ca3af');} 
+    else { document.body.style.color = ''; document.querySelector('.board-title-text').style.color=''; document.querySelectorAll('.board-desc-text').forEach(el => el.style.color='');}
 
     const newLayout = s.layout || 'canvas';
     const layoutChanged = window.currentLayout !== newLayout;
@@ -1004,7 +1116,11 @@ function initBoardApp() {
     document.querySelectorAll('.post-it').forEach(el => { el.draggable = (window.currentLayout !== 'canvas'); });
     updateAllReactionsIcon();
 
-    if(layoutChanged) { renderColumns(); window.debouncedLayout(); }
+    if(layoutChanged) {
+        // 앞 형식에서 쓰던 스크롤 영역 표시를 지우고 글을 새 형식 자리로 바로 옮깁니다
+        document.getElementById('masonry-spacer')?.remove(); document.getElementById('canvas-spacer')?.remove();
+        renderColumns(); window.renderPostsOrder(); window.debouncedLayout();
+    }
   });
 
   onValue(columnsRef, snap => {
@@ -1033,12 +1149,7 @@ function initBoardApp() {
       const el = localPosts[id];
       if (el) {
           updatePostEl(el, id, p);
-          if (window.currentLayout === 'column') {
-              const targetBodyId = `colbody-${p.columnId || Object.keys(localColumnsData)[0]}`;
-              if (el.parentElement && el.parentElement.id !== targetBodyId) {
-                  placePost(el, p.columnId);
-              }
-          }
+          if (window.currentLayout === 'column') placePost(el, p.columnId);
       }
       window.debouncedLayout();
   });
@@ -1064,12 +1175,11 @@ function initBoardApp() {
 
   function createPostEl (id, p) {
     const el = document.createElement('div'); el.className = 'post-it'; el.id = id;
-    const isAnon = document.getElementById('anonToggle').checked;
     el.innerHTML = `
       <div class="post-top">
         <div class="post-author-row">
-          <div class="author-avatar">${window.escapeHtml(window.getInitials(p.author))}</div>
-          <span class="post-author" data-real="${window.escapeHtml(p.author)}">${isAnon ? '익명' : window.escapeHtml(p.author)}</span>
+          <div class="author-avatar"></div>
+          <span class="post-author"></span>
         </div>
         <div class="post-btns">
           <button class="post-btn edit" title="수정">✏️</button>
@@ -1132,6 +1242,7 @@ function initBoardApp() {
 
   function updatePostEl (el, id, p) {
     el.style.backgroundColor = p.color || '#ffffff';
+    renderAuthor(el, p);
     const btns = el.querySelector('.post-btns');
     if (btns) btns.style.display = canManagePost(p) ? '' : 'none';
     let html = '';
@@ -1173,20 +1284,7 @@ function initBoardApp() {
     likeBtn.classList.toggle('liked', hasLiked);
     el.querySelector('.like-count').textContent = likeCount;
 
-    const list = el.querySelector('.comment-list');
-    let cHtml = '';
-    if (p.comments) {
-      const isAnon = document.getElementById('anonToggle').checked;
-      Object.entries(p.comments).sort((a,b) => (a[1].timestamp || 0) - (b[1].timestamp || 0)).forEach(([cid, c]) => {
-        const name = isAnon ? '익명' : window.escapeHtml(c.author || '?');
-        const canDelComment = c.authorUid ? (c.authorUid === currentUserUid || isBoardOwner()) : isBoardOwner();
-        const delBtn = canDelComment ? `<button class="comment-del" title="댓글 삭제" data-cid="${window.escapeHtml(cid)}">✕</button>` : '';
-        cHtml += `<div class="comment-item"><span class="c-author">${name}</span><span class="c-text">${window.escapeHtml(c.text)}</span>${delBtn}</div>`;
-      });
-    }
-    list.innerHTML = cHtml;
-    list.querySelectorAll('.comment-del').forEach(btn => { btn.onclick = () => window.deleteComment(id, btn.dataset.cid); });
-    list.scrollTop = list.scrollHeight;
+    renderComments(el, id, p);
 
     if (window.currentLayout === 'canvas' && (!dragState.id || dragState.id !== id)) {
       el.style.left = (p.x || 80) + 'px'; el.style.top  = (p.y || 80) + 'px';
@@ -1196,6 +1294,8 @@ function initBoardApp() {
   function renderColumns () {
     const board  = document.getElementById('board');
     if (window.currentLayout !== 'column') {
+      // 섹션을 지우기 전에 글을 먼저 꺼내야 글이 함께 사라지지 않습니다
+      Object.values(localPosts).forEach(el => moveTo(board, el));
       Object.values(localColEls).forEach(el => el.remove());
       localColEls = {}; document.getElementById('addColBtnWrap')?.remove(); return;
     }
@@ -1244,7 +1344,11 @@ function initBoardApp() {
       board.insertBefore(wrap, addWrap); localColEls[cid] = wrap;
     });
 
-    Object.keys(localColEls).forEach(cid => { if (!localColumnsData[cid]) { localColEls[cid].remove(); delete localColEls[cid]; } });
+    Object.keys(localColEls).forEach(cid => {
+      if (localColumnsData[cid]) return;
+      localColEls[cid].querySelectorAll('.post-it').forEach(el => placePost(el, null));
+      localColEls[cid].remove(); delete localColEls[cid];
+    });
   }
 
   // 요소를 옮기면 브라우저가 안에 있던 입력 칸의 포커스를 풀어 버립니다(키보드 닫힘·한글 조합 끊김).
@@ -1300,10 +1404,7 @@ function initBoardApp() {
     Object.keys(localPosts).forEach(id => {
         const p = allPostsData[id]; if(!p) return;
         const el = localPosts[id];
-        const firstCid = Object.keys(localColumnsData)[0];
-        const bodyId   = `colbody-${p.columnId || firstCid}`;
-        const target = document.getElementById(bodyId) || board;
-        if (!dragState.id || dragState.id !== id) moveTo(target, el);
+        if (!dragState.id || dragState.id !== id) placePost(el, p.columnId);
     });
 
     parentContainers.forEach(container => {
@@ -1313,21 +1414,42 @@ function initBoardApp() {
     });
   };
 
+  // 섹션이 없거나 지워진 글은 첫 번째 섹션에 둡니다 (섹션이 하나도 없으면 보드에 바로)
   function placePost (el, colId) {
     let target = document.getElementById('board');
     if (window.currentLayout === 'column') {
-      const firstCid = Object.keys(localColumnsData)[0];
-      const bodyId   = `colbody-${colId || firstCid}`;
-      target = document.getElementById(bodyId) || target;
+      const cid = localColumnsData[colId] ? colId
+          : Object.entries(localColumnsData).sort((a, b) => (a[1].order || 0) - (b[1].order || 0))[0]?.[0];
+      target = document.getElementById(`colbody-${cid}`) || target;
     }
     moveTo(target, el);
   }
 
+  function renderAuthor (el, p) {
+    el.querySelector('.post-author').textContent   = isAnonMode ? '익명' : String(p.author || '?');
+    el.querySelector('.author-avatar').textContent = isAnonMode ? '?' : window.getInitials(p.author);
+  }
+
+  function renderComments (el, id, p) {
+    const list = el.querySelector('.comment-list');
+    let cHtml = '';
+    if (p.comments) {
+      Object.entries(p.comments).sort((a,b) => (a[1].timestamp || 0) - (b[1].timestamp || 0)).forEach(([cid, c]) => {
+        const name = isAnonMode ? '익명' : window.escapeHtml(c.author || '?');
+        const canDelComment = c.authorUid ? (c.authorUid === currentUserUid || isBoardOwner()) : isBoardOwner();
+        const delBtn = canDelComment ? `<button class="comment-del" title="댓글 삭제" data-cid="${window.escapeHtml(cid)}">✕</button>` : '';
+        cHtml += `<div class="comment-item"><span class="c-author">${name}</span><span class="c-text">${window.escapeHtml(c.text)}</span>${delBtn}</div>`;
+      });
+    }
+    list.innerHTML = cHtml;
+    list.querySelectorAll('.comment-del').forEach(btn => { btn.onclick = () => window.deleteComment(id, btn.dataset.cid); });
+    list.scrollTop = list.scrollHeight;
+  }
+
   function refreshAllAuthors () {
     Object.keys(localPosts).forEach(id => {
-      const el = localPosts[id]; const sp = el.querySelector('.post-author'); const av = el.querySelector('.author-avatar');
-      if (!sp) return; const real = sp.dataset.real || '?';
-      sp.textContent = isAnonMode ? '익명' : real; av.textContent = isAnonMode ? '?' : window.getInitials(real);
+      const p = allPostsData[id]; if (!p) return;
+      renderAuthor(localPosts[id], p); renderComments(localPosts[id], id, p);
     });
   }
 
@@ -1436,7 +1558,7 @@ function initBoardApp() {
         lastOwnPostId = newRef.key;
         window.writeDraft = { content: '', linkUrl: '', color: '#ffffff', fileData: null }; // 게시 성공 시 임시저장 비우기
       }
-      update(metaRef, { updatedAt: Date.now() });
+      touchBoard();
       window.closeModal('writeModal');
       if (lastOwnPostId && localPosts[lastOwnPostId]) markOwnPost(localPosts[lastOwnPostId]);
     } catch (e) {
@@ -1520,7 +1642,7 @@ function initBoardApp() {
   };
   window.renameColumn = (cid, v) => update(ref(db, `boards/${currentBoardId}/columns/${cid}`), { title: v });
   window.deleteColumn = async cid => { 
-      const isConfirm = await window.customDialog('confirm', '섹션 삭제', '이 섹션을 삭제할까요?<br><span style="font-size:0.85rem;color:#888;">(안에 있는 게시물은 지워지지 않습니다)</span>', '🗑️');
+      const isConfirm = await window.customDialog('confirm', '섹션 삭제', '이 섹션을 삭제할까요?<br><span style="font-size:0.85rem;color:#888;">(안에 있는 게시물은 첫 번째 섹션으로 옮겨집니다)</span>', '🗑️');
       if (isConfirm) remove(ref(db, `boards/${currentBoardId}/columns/${cid}`)); 
   };
   window.clearBoard = async () => { 

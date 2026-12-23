@@ -6,7 +6,6 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <meta name="theme-color" content="#f9fafb">
 <title>나만의 아이디어 보드 (Ultimate)</title>
-<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Serif+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
@@ -23,7 +22,7 @@
         window.addEventListener('touchmove', function() {}, {passive: false});
     });
 </script>
-<link rel="stylesheet" href="style.css?v=20261223-1">
+<link rel="stylesheet" href="style.css?v=20261223-2">
 </head>
 <body>
 
@@ -81,6 +80,7 @@
       <div class="board-header-info" onclick="openSidebar()" title="보드 정보 수정하기">
         <h1 class="board-title-text" id="boardTitleText">함께 배움 보드</h1>
         <p class="board-desc-text" id="boardDescText">초대 코드: <span id="displayRoomCode" style="font-weight: 800; color: var(--primary);">로딩중</span></p>
+        <p class="board-desc-text board-desc-line" id="boardDescLine" style="display:none;"></p>
       </div>
     </div>
     <div class="nav-right">
@@ -403,6 +403,6 @@
 </aside>
 
 <div id="toast"></div>
-<script type="module" src="app.js?v=20261223-1"></script>
+<script type="module" src="app.js?v=20261223-2"></script>
 </body>
 </html>
