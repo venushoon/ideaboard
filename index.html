@@ -22,7 +22,7 @@
         window.addEventListener('touchmove', function() {}, {passive: false});
     });
 </script>
-<link rel="stylesheet" href="style.css?v=20261223-2">
+<link rel="stylesheet" href="style.css?v=20261223-3">
 </head>
 <body>
 
@@ -78,7 +78,7 @@
   <nav class="top-nav">
     <div class="nav-left">
       <div class="board-header-info" onclick="openSidebar()" title="보드 정보 수정하기">
-        <h1 class="board-title-text" id="boardTitleText">함께 배움 보드</h1>
+        <div class="board-title-row"><h1 class="board-title-text" id="boardTitleText">함께 배움 보드</h1><span id="accessChip" class="access-chip" style="display:none;"><span class="access-icon"></span><span class="access-text"></span></span></div>
         <p class="board-desc-text" id="boardDescText">초대 코드: <span id="displayRoomCode" style="font-weight: 800; color: var(--primary);">로딩중</span></p>
         <p class="board-desc-text board-desc-line" id="boardDescLine" style="display:none;"></p>
       </div>
@@ -364,6 +364,16 @@
       <div class="setting-card">
           <div class="setting-item-horiz">
             <div class="setting-info">
+              <h4>학생 참여 권한</h4>
+            </div>
+            <select id="accessSelect" class="form-select-sm" onchange="updateSettings()" style="width:160px;">
+                <option value="write">✏️ 글쓰기 가능</option>
+                <option value="comment">💬 댓글·반응만</option>
+                <option value="read">🔒 읽기 전용</option>
+            </select>
+          </div>
+          <div class="setting-item-horiz">
+            <div class="setting-info">
               <h4>새 게시물 위치</h4>
             </div>
             <select id="postOrderSelect" class="form-select-sm" onchange="updateSettings()" style="width:120px;">
@@ -403,6 +413,6 @@
 </aside>
 
 <div id="toast"></div>
-<script type="module" src="app.js?v=20261223-2"></script>
+<script type="module" src="app.js?v=20261223-3"></script>
 </body>
 </html>

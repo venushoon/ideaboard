@@ -42,6 +42,14 @@ body, html {
 body.is-dragging { user-select:none; -webkit-user-select:none; }
 
 body.hide-comments .comments-wrap { display: none !important; }
+/* 참여 권한 (방장에게는 붙지 않음) */
+body.no-write .fab, body.no-write .column-add-post, body.no-write .add-column-btn-wrap { display: none !important; }
+body.no-write .post-it { cursor: default !important; }
+body.no-comment .comment-input { display: none !important; }
+body.no-comment .like-btn { cursor: default; }
+.board-title-row { display: flex; align-items: center; gap: 10px; }
+.access-chip { display: inline-flex; flex-shrink: 0; gap: 4px; align-items: center; padding: 1px 8px; border-radius: 100px; background: rgba(0,0,0,0.07); font-size: 0.8rem; font-weight: 800; white-space: nowrap; }
+@media (max-width: 700px) { .board-title-row { gap: 6px; } .access-chip { padding: 1px 5px; } .access-text { display: none; } }
 body.hide-reactions .post-foot { display: none !important; }
 body.post-order-top #board[data-layout="column"] .column-body { flex-direction: column; }
 
@@ -133,24 +141,34 @@ body.post-order-top #board[data-layout="column"] .column-body { flex-direction: 
   position:absolute; top:0; left:0; right:0;
   background: transparent; border: none;
   display:flex; justify-content:space-between; align-items:flex-start; 
-  padding: 24px 32px; z-index: 50; pointer-events: none;
+  padding: 24px 32px; gap: 16px; z-index: 50; pointer-events: none;
 }
-.nav-left { display:flex; flex-direction: column; align-items:flex-start; gap:4px; pointer-events: auto;}
-.board-header-info { cursor:pointer; padding: 4px 8px; border-radius: 8px; transition: 0.2s; margin-left: -8px;}
+.nav-left { display:flex; flex-direction: column; align-items:flex-start; gap:4px; flex: 1; min-width: 0; pointer-events: none;}
+.board-header-info { max-width: 100%; pointer-events: auto; cursor:pointer; padding: 4px 8px; border-radius: 8px; transition: 0.2s; margin-left: -8px;}
 .board-header-info:hover { background: rgba(0,0,0,0.04);}
-.board-title-text { font-family: 'Noto Serif KR', serif; font-size: 1.8rem; font-weight: 900; color: var(--ink); margin: 0; letter-spacing: -0.5px;}
+.board-title-text { font-family: 'Noto Serif KR', serif; font-size: 1.8rem; font-weight: 900; color: var(--ink); margin: 0; letter-spacing: -0.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 .board-desc-text { font-size: 0.95rem; color: var(--ink-2); margin: 0; font-weight: 500;}
 .board-desc-line { font-size: 0.88rem; margin-top: 2px; max-width: min(50vw, 640px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 좁은 화면: 제목·코드 폭에 맞춰 줄이고 오른쪽 버튼을 밀어내지 않게 */
-@media (max-width: 700px) { .board-desc-line { width: 0; min-width: 100%; } }
+@media (max-width: 700px) {
+  .board-desc-line { width: 0; min-width: 100%; }
+  .board-title-text { font-size: 1.25rem; line-height: 1.5; }
+}
 
-.nav-right { display:flex; align-items:center; gap:12px; pointer-events: auto; background: rgba(255,255,255,0.8); backdrop-filter: blur(8px); padding: 6px 12px; border-radius: 100px; box-shadow: var(--sh-sm); border: 1px solid var(--line);}
+.nav-right button { white-space: nowrap; }
+.nav-right { display:flex; flex-shrink: 0; align-items:center; gap:12px; pointer-events: auto; background: rgba(255,255,255,0.8); backdrop-filter: blur(8px); padding: 6px 12px; border-radius: 100px; box-shadow: var(--sh-sm); border: 1px solid var(--line);}
 .nav-back { background: transparent; border:none; color: var(--ink-2); font-size:.9rem; font-weight:800; cursor:pointer; padding: 6px 12px; border-radius: 100px; transition: 0.15s; }
 .nav-back:hover { background: var(--line); color: var(--ink); }
 .btn-share { display: flex; align-items: center; gap: 6px; background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 100px; font-weight: 800; font-size: .85rem; cursor: pointer; transition: 0.15s;}
 .btn-share:hover { background: #7f1d1d;}
 .nav-icon-btn { width:32px; height:32px; border-radius:50%; background:transparent; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:1.2rem; transition: 0.15s; color:var(--ink-2);}
 .nav-icon-btn:hover { background: var(--line); color:var(--ink);}
+@media (max-width: 700px) {
+  .top-nav { padding: 24px 12px 24px 18px; gap: 6px; }
+  .nav-right { gap: 2px; padding: 4px 6px; }
+  .nav-back { padding: 6px 6px; font-size: .82rem; }
+  .btn-share { padding: 7px 10px; gap: 4px; font-size: .82rem; }
+}
 
 #board {
   width:100vw; height:100vh; height:100dvh; position:relative; overflow:hidden;

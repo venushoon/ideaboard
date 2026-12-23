@@ -972,6 +972,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
   const metaRef     = ref(db, `board_meta/${currentBoardId}`);
 
   let isAnonMode     = false;
+  let boardAccess    = null;   // 'write' 글쓰기 | 'comment' 댓글·반응만 | 'read' 읽기 전용 (방장은 항상 가능)
   let reactionType   = 'like'; 
   let currentColId   = null;
   let currentEditId  = null;
@@ -1056,9 +1057,40 @@ function initBoardApp(boardMeta, canOpenTrash) {
   }
   window.isBoardOwner = isBoardOwner;
 
+  // 참여 권한. 화면 표시용이며 실제 차단은 database.rules.json이 합니다.
+  const canWrite   = () => isBoardOwner() || boardAccess === 'write';
+  const canComment = () => isBoardOwner() || boardAccess !== 'read';
+  const ACCESS_LABEL = { comment: ['💬', '댓글·반응만 가능'], read: ['🔒', '읽기 전용'] };
+
+  function applyAccess(next) {
+      if (next === boardAccess) return;
+      const first = boardAccess === null;
+      boardAccess = next;
+      document.body.classList.toggle('no-write', !canWrite());
+      document.body.classList.toggle('no-comment', !canComment());
+
+      const label = ACCESS_LABEL[next];
+      const chip = document.getElementById('accessChip');
+      chip.style.display = label ? '' : 'none';
+      chip.title = label ? label[1] : '';
+      chip.querySelector('.access-icon').textContent = label ? label[0] : '';
+      chip.querySelector('.access-text').textContent = label ? label[1] : '';
+
+      Object.keys(localPosts).forEach(id => {
+          const p = allPostsData[id]; if (!p) return;
+          localPosts[id].querySelector('.post-btns').style.display = canManagePost(p) ? '' : 'none';
+          renderComments(localPosts[id], id, p);
+      });
+      renderColumns();
+
+      if (isBoardOwner()) return;
+      if (label) window.showToast(`${label[0]} 지금은 ${label[1]}${next === 'read' ? '이에요.' : '해요.'}`);
+      else if (!first) window.showToast('✏️ 이제 글을 쓸 수 있어요.');
+  }
+
   // 게시물 관리 권한: 작성자 본인 또는 방장. authorUid가 없는 예전 게시물은 방장만.
   function canManagePost(p) {
-      if (!p) return false;
+      if (!p || !canWrite()) return false;
       return p.authorUid ? (p.authorUid === currentUserUid || isBoardOwner()) : isBoardOwner();
   }
 
@@ -1106,6 +1138,10 @@ function initBoardApp(boardMeta, canOpenTrash) {
     if(bg === '#111827') { document.body.style.color = 'white'; document.querySelector('.board-title-text').style.color='white'; document.querySelectorAll('.board-desc-text').forEach(el => el.style.color='#9ca3af');} 
     else { document.body.style.color = ''; document.querySelector('.board-title-text').style.color=''; document.querySelectorAll('.board-desc-text').forEach(el => el.style.color='');}
 
+    const access = ACCESS_LABEL[s.access] ? s.access : 'write';
+    document.getElementById('accessSelect').value = access;
+    applyAccess(access);
+
     const newLayout = s.layout || 'canvas';
     const layoutChanged = window.currentLayout !== newLayout;
     window.currentLayout = newLayout; 
@@ -1113,7 +1149,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
     document.getElementById('board').setAttribute('data-layout', window.currentLayout);
     document.getElementById('layoutSelect').value = window.currentLayout;
 
-    document.querySelectorAll('.post-it').forEach(el => { el.draggable = (window.currentLayout !== 'canvas'); });
+    document.querySelectorAll('.post-it').forEach(el => { el.draggable = window.currentLayout !== 'canvas' && canWrite(); });
     updateAllReactionsIcon();
 
     if(layoutChanged) {
@@ -1216,7 +1252,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
           e.preventDefault();
           if (e.isComposing || e.keyCode === 229) return; 
           const text = e.target.value.trim();
-          if (text) { e.target.value = ''; window.addComment(id, text, e.target); }
+          if (text && canComment()) { e.target.value = ''; window.addComment(id, text, e.target); }
       }
     });
     
@@ -1224,14 +1260,14 @@ function initBoardApp(boardMeta, canOpenTrash) {
         el.addEventListener('touchstart', function(e) {}, {passive: true});
     }
 
-    el.draggable = (window.currentLayout !== 'canvas');
+    el.draggable = window.currentLayout !== 'canvas' && canWrite();
     el.addEventListener('dragstart', (e) => handleDragStart(e, id));
     el.addEventListener('dragend', handleDragEnd);
     el.addEventListener('dragover', (e) => e.preventDefault());
     el.addEventListener('drop', (e) => handleDropOnWall(e, id)); 
     
     el.addEventListener('pointerdown', e => {
-        if(window.currentLayout !== 'canvas') return;
+        if(window.currentLayout !== 'canvas' || !canWrite()) return;
         if (e.pointerType === 'touch') holdToDrag(e, id, el); else startFreeDrag(e, id, el);
     });
     // 포스트잇을 옮기는 동안에만 화면 스크롤을 막습니다
@@ -1308,7 +1344,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
     }
 
     Object.entries(localColumnsData).sort((a,b)=>a[1].order - b[1].order).forEach(([cid, data]) => {
-      const canManageCol = isBoardOwner() || data.createdBy === currentUserUid;
+      const canManageCol = isBoardOwner() || (canWrite() && data.createdBy === currentUserUid);
       if (localColEls[cid]) {
         const inp = localColEls[cid].querySelector('.column-title-input');
         if (document.activeElement !== inp) inp.value = data.title || '';
@@ -1335,7 +1371,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
       wrap.addEventListener('drop', e => {
           e.preventDefault();
           const postId = e.dataTransfer.getData('text/plain');
-          if(postId && allPostsData[postId] && allPostsData[postId].columnId !== cid) {
+          if(canWrite() && postId && allPostsData[postId] && allPostsData[postId].columnId !== cid) {
               update(ref(db, `boards/${currentBoardId}/posts/${postId}`), { columnId: cid });
           }
           document.querySelectorAll('.post-it').forEach(el => el.classList.remove('is-dragging-node'));
@@ -1436,7 +1472,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
     if (p.comments) {
       Object.entries(p.comments).sort((a,b) => (a[1].timestamp || 0) - (b[1].timestamp || 0)).forEach(([cid, c]) => {
         const name = isAnonMode ? '익명' : window.escapeHtml(c.author || '?');
-        const canDelComment = c.authorUid ? (c.authorUid === currentUserUid || isBoardOwner()) : isBoardOwner();
+        const canDelComment = isBoardOwner() || (canComment() && !!c.authorUid && c.authorUid === currentUserUid);
         const delBtn = canDelComment ? `<button class="comment-del" title="댓글 삭제" data-cid="${window.escapeHtml(cid)}">✕</button>` : '';
         cHtml += `<div class="comment-item"><span class="c-author">${name}</span><span class="c-text">${window.escapeHtml(c.text)}</span>${delBtn}</div>`;
       });
@@ -1459,6 +1495,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
           description: document.getElementById('sbDescInput').value,
           isAnonymous: document.getElementById('anonToggle').checked,
           commentsEnabled: document.getElementById('commentToggle').checked,
+          access: document.getElementById('accessSelect').value,
           layout: document.getElementById('layoutSelect').value,
           postOrder: document.getElementById('postOrderSelect').value,
           reactionType: document.getElementById('reactionSelect').value,
@@ -1469,6 +1506,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
 
   /* ── CRUD ── */
   window.openWriteModal = async (colId = null) => {
+    if (!canWrite()) { window.showToast('지금은 글을 쓸 수 없어요.'); return; }
     if (!myName) {
         myName = await window.customDialog('prompt', '반가워요!', '보드에서 사용할 이름을 입력해 주세요.', '👋');
         if(myName && myName.trim()) {
@@ -1510,6 +1548,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
 
   window.submitPost = async () => {
     if (isSubmitting) return; // 중복 제출 방지
+    if (!canWrite()) { window.showToast('선생님이 글쓰기를 잠갔어요. 쓰던 글은 이 창에 남아 있어요.'); return; }
     if (window.attachBusy) { window.showToast('첨부를 준비하고 있어요. 잠시만 기다려 주세요.'); return; }
     if (!myName) {
         myName = await window.customDialog('prompt', '반가워요!', '보드에서 사용할 이름을 입력해 주세요.', '👋');
@@ -1590,6 +1629,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
   window.toggleLike = async id => {
     const p = allPostsData[id];
     if (!p) return;
+    if (!canComment()) { window.showToast('지금은 읽기 전용이에요.'); return; }
     const uid = currentUserUid || myDeviceId;
 
     if (typeof p.likes === 'number') {
@@ -1637,6 +1677,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
   window.deleteComment = (postId, commentId) => { remove(ref(db, `boards/${currentBoardId}/posts/${postId}/comments/${commentId}`)); };
 
   window.addColumn = async () => {
+      if (!canWrite()) { window.showToast('지금은 글을 쓸 수 없어요.'); return; }
       const t = await window.customDialog('prompt', '섹션 추가', '새 섹션의 이름을 입력하세요.', '🏛️');
       if (t && t.trim()) push(columnsRef, { title: t.trim(), order: Date.now(), createdBy: currentUserUid });
   };
@@ -1720,7 +1761,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
   }
 
   function startFreeDrag (e, id, el) {
-    if (window.currentLayout !== 'canvas') return; 
+    if (window.currentLayout !== 'canvas' || !canWrite()) return; 
     if (e.target.closest('.del, .edit, .like-btn, .comment-input, .post-link, .post-img, .post-file, .yt-thumb-wrap, a, button')) return;
 
     dragState.id = id; 
@@ -1760,7 +1801,11 @@ function initBoardApp(boardMeta, canOpenTrash) {
     
     const finalX = parseFloat(el.style.left) || 80;
     const finalY = parseFloat(el.style.top) || 80;
-    update(ref(db, `boards/${currentBoardId}/posts/${dragState.id}`), { x: finalX, y: finalY });
+    if (canWrite()) update(ref(db, `boards/${currentBoardId}/posts/${dragState.id}`), { x: finalX, y: finalY });
+    else {
+        const p = allPostsData[dragState.id] || {};
+        el.style.left = (p.x || 80) + 'px'; el.style.top = (p.y || 80) + 'px';
+    }
 
     try { el.releasePointerCapture(e.pointerId); } catch(e){}
     
@@ -1790,7 +1835,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
       e.preventDefault(); e.stopPropagation();
       
       const draggedId = e.dataTransfer.getData('text/plain');
-      if(!draggedId || draggedId === targetId) return;
+      if(!draggedId || draggedId === targetId || !canWrite()) return;
 
       const targetPost = allPostsData[targetId];
       if(!targetPost) return;

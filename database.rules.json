@@ -35,7 +35,7 @@
         ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')",
         "columns": {
           "$colId": {
-            ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com' || (!data.exists() && newData.child('createdBy').val() == auth.uid) || (data.exists() && data.child('createdBy').val() == auth.uid))",
+            ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com' || ((!root.child('boards').child($boardId).child('settings').child('access').exists() || root.child('boards').child($boardId).child('settings').child('access').val() == 'write') && ((!data.exists() && newData.child('createdBy').val() == auth.uid) || (data.exists() && data.child('createdBy').val() == auth.uid))))",
             "title": {
               ".validate": "newData.isString() && newData.val().length <= 500"
             },
@@ -49,14 +49,14 @@
         },
         "posts": {
           "$postId": {
-            ".write": "auth != null && ((!data.exists() && newData.child('authorUid').val() == auth.uid) || (data.exists() && (data.child('authorUid').val() == auth.uid || root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')))",
+            ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com' || ((!root.child('boards').child($boardId).child('settings').child('access').exists() || root.child('boards').child($boardId).child('settings').child('access').val() == 'write') && ((!data.exists() && newData.child('authorUid').val() == auth.uid) || (data.exists() && data.child('authorUid').val() == auth.uid))))",
             "columnId": {
-              ".write": "auth != null",
+              ".write": "auth != null && (!root.child('boards').child($boardId).child('settings').child('access').exists() || root.child('boards').child($boardId).child('settings').child('access').val() == 'write')",
               ".validate": "newData.isString() && newData.val().length <= 128"
             },
             "comments": {
               "$commentId": {
-                ".write": "auth != null && ((!data.exists() && newData.child('authorUid').val() == auth.uid) || (data.exists() && (data.child('authorUid').val() == auth.uid || root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')))",
+                ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com' || (root.child('boards').child($boardId).child('settings').child('access').val() != 'read' && ((!data.exists() && newData.child('authorUid').val() == auth.uid) || (data.exists() && data.child('authorUid').val() == auth.uid))))",
                 "author": {
                   ".validate": "newData.isString() && newData.val().length <= 100"
                 },
@@ -72,21 +72,21 @@
               }
             },
             "createdAt": {
-              ".write": "auth != null",
+              ".write": "auth != null && (!root.child('boards').child($boardId).child('settings').child('access').exists() || root.child('boards').child($boardId).child('settings').child('access').val() == 'write')",
               ".validate": "newData.isNumber()"
             },
             "likes": {
               "$uid": {
-                ".write": "auth != null && $uid == auth.uid",
+                ".write": "auth != null && $uid == auth.uid && root.child('boards').child($boardId).child('settings').child('access').val() != 'read'",
                 ".validate": "newData.isBoolean()"
               }
             },
             "x": {
-              ".write": "auth != null",
+              ".write": "auth != null && (!root.child('boards').child($boardId).child('settings').child('access').exists() || root.child('boards').child($boardId).child('settings').child('access').val() == 'write')",
               ".validate": "newData.isNumber()"
             },
             "y": {
-              ".write": "auth != null",
+              ".write": "auth != null && (!root.child('boards').child($boardId).child('settings').child('access').exists() || root.child('boards').child($boardId).child('settings').child('access').val() == 'write')",
               ".validate": "newData.isNumber()"
             },
             "content": {
@@ -119,7 +119,10 @@
           ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')"
         },
         "settings": {
-          ".write": "auth != null && root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid"
+          ".write": "auth != null && root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid",
+          "access": {
+            ".validate": "newData.isString() && newData.val().matches(/^(write|comment|read)$/)"
+          }
         }
       }
     },
