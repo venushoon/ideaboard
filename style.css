@@ -166,6 +166,9 @@ body.post-order-top #board[data-layout="column"] .column-body { flex-direction: 
 .nav-right { display:flex; flex-shrink: 0; align-items:center; gap:12px; pointer-events: auto; background: rgba(255,255,255,0.8); backdrop-filter: blur(8px); padding: 6px 12px; border-radius: 100px; box-shadow: var(--sh-sm); border: 1px solid var(--line);}
 .nav-back { background: transparent; border:none; color: var(--ink-2); font-size:.9rem; font-weight:800; cursor:pointer; padding: 6px 12px; border-radius: 100px; transition: 0.15s; }
 .nav-back:hover { background: var(--line); color: var(--ink); }
+.btn-slides { background: transparent; border: 1px solid var(--border); color: var(--ink); font-family: inherit; font-size: .85rem; font-weight: 800; cursor: pointer; padding: 7px 14px; border-radius: 100px; transition: 0.15s; }
+.btn-slides:hover { background: var(--line); }
+.slides-in-share { display: none; }
 .btn-share { display: flex; align-items: center; gap: 6px; background: var(--primary); color: white; border: none; padding: 8px 16px; border-radius: 100px; font-weight: 800; font-size: .85rem; cursor: pointer; transition: 0.15s;}
 .btn-share:hover { background: #7f1d1d;}
 .nav-icon-btn { width:32px; height:32px; border-radius:50%; background:transparent; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:1.2rem; transition: 0.15s; color:var(--ink-2);}
@@ -174,6 +177,9 @@ body.post-order-top #board[data-layout="column"] .column-body { flex-direction: 
   .top-nav { padding: 24px 12px 24px 18px; gap: 6px; }
   .nav-right { gap: 2px; padding: 4px 6px; }
   .nav-back { padding: 6px 6px; font-size: .82rem; }
+  /* 휴대폰은 상단이 좁아 공유 창에서 엽니다 */
+  .btn-slides { display: none; }
+  .share-action-btn.slides-in-share { display: flex; }
   .btn-share { padding: 7px 10px; gap: 4px; font-size: .82rem; }
 }
 
@@ -460,3 +466,44 @@ input:checked + .slider:before { transform: translateX(20px); }
 .qr-present-url { margin-top: 10px; font-size: .9rem; color: var(--ink-3); word-break: break-all; }
 .qr-present-hint { margin-top: 16px; font-size: .8rem; color: var(--ink-3); opacity: .7; }
 .qr-present-close { position: absolute; top: 18px; right: 22px; background: rgba(0,0,0,.05); border:none; width:44px; height:44px; border-radius:50%; font-size:1.2rem; cursor:pointer; color: var(--ink-2); z-index: 1; }
+
+/* ── 슬라이드쇼 ── */
+.slideshow { position: fixed; inset: 0; z-index: 90000; flex-direction: column; background: #fff; color: #1c1917; outline: none; touch-action: pan-y; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.slideshow * { touch-action: pan-y; }
+.slide-top { display: flex; align-items: center; gap: 12px; padding: 16px 24px; flex-shrink: 0; }
+.slide-section { background: rgba(0,0,0,.08); padding: 4px 14px; border-radius: 100px; font-weight: 800; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; }
+.slide-section:empty { display: none; }
+.slide-author { font-size: 1.3rem; font-weight: 800; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slide-count { font-weight: 800; font-size: 1.1rem; color: rgba(0,0,0,.6); white-space: nowrap; }
+.slide-close { width: 44px; height: 44px; border: none; border-radius: 50%; background: rgba(0,0,0,.08); color: inherit; font-size: 1.1rem; cursor: pointer; flex-shrink: 0; }
+.slide-main { flex: 1; min-height: 0; display: flex; gap: 32px; padding: 0 48px; align-items: stretch; justify-content: center; }
+.slide-media, .slide-body { flex: 1 1 0; min-width: 0; min-height: 0; }
+.slide-media { display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; }
+.slide-img { max-width: 100%; max-height: 100%; min-height: 0; flex: 0 1 auto; object-fit: contain; border-radius: 12px; }
+.slide-video { position: relative; border: none; padding: 0; background: #000; border-radius: 12px; overflow: hidden; cursor: pointer; width: min(100%, 960px); aspect-ratio: 16 / 9; flex: 0 1 auto; min-height: 0; }
+.slide-video img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.slide-frame { border: none; border-radius: 12px; width: min(100%, 960px); aspect-ratio: 16 / 9; flex: 0 1 auto; min-height: 0; background: #000; }
+.slide-body { overflow-y: auto; display: flex; flex-direction: column; line-height: 1.45; }
+/* 가운데 정렬하되, 넘칠 때 윗부분이 잘리지 않게 margin으로 맞춥니다 */
+.slide-body::before, .slide-body::after { content: ''; margin: auto; }
+.slide-text { font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all; }
+.slide-main:not(.has-both) .slide-text { text-align: center; }
+.slide-main .slide-body.is-long .slide-text { text-align: left; }
+.slide-link { align-self: center; flex-shrink: 0; margin-top: 16px; font-size: 1.1rem; font-weight: 800; color: var(--navy); background: rgba(0,0,0,.06); padding: 10px 18px; border-radius: 100px; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slide-foot { display: flex; align-items: flex-end; gap: 16px; padding: 16px 24px; flex-shrink: 0; }
+.slide-nav { width: 60px; height: 60px; border: none; border-radius: 50%; background: rgba(0,0,0,.08); color: inherit; font-size: 2rem; line-height: 1; cursor: pointer; flex-shrink: 0; }
+.slide-nav:hover:not(:disabled), .slide-close:hover { background: rgba(0,0,0,.16); }
+.slide-nav:disabled { opacity: .3; cursor: default; }
+.slide-meta { flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; justify-content: center; gap: 20px; }
+.slide-likes { font-size: 1.3rem; font-weight: 800; white-space: nowrap; }
+.slide-comments { max-height: 20vh; overflow-y: auto; max-width: 900px; text-align: left; }
+.slide-comments .comment-item { font-size: 1.05rem; padding: 3px 0; }
+body.hide-comments .slide-comments, body.hide-reactions .slide-likes { display: none !important; }
+@media (max-width: 700px), (orientation: portrait) {
+  .slide-main { flex-direction: column; gap: 16px; padding: 0 20px; }
+  .slide-main.has-both .slide-text { text-align: center; }
+}
+@media (max-width: 700px) {
+  .slide-top { padding: 12px 16px; } .slide-foot { padding: 12px 16px; gap: 10px; }
+  .slide-nav { width: 48px; height: 48px; } .slide-meta { min-height: 48px; gap: 12px; }
+}

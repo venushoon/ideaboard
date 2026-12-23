@@ -1230,10 +1230,11 @@ function initBoardApp(boardMeta, canOpenTrash) {
         document.getElementById('masonry-spacer')?.remove(); document.getElementById('canvas-spacer')?.remove();
         renderColumns(); window.renderPostsOrder(); window.debouncedLayout();
     }
+    refreshSlide();
   });
 
   onValue(columnsRef, snap => {
-    localColumnsData = snap.val() || {}; renderColumns(); window.debouncedLayout();
+    localColumnsData = snap.val() || {}; renderColumns(); window.debouncedLayout(); refreshSlide();
   });
 
   onChildAdded(boardRef, snap => {
@@ -1249,6 +1250,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
       updatePostEl(el, id, p);
       if (id === lastOwnPostId) markOwnPost(el);
       window.debouncedLayout();
+      refreshSlide();
   });
 
   onChildChanged(boardRef, snap => {
@@ -1261,6 +1263,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
           if (window.currentLayout === 'column') placePost(el, p.columnId);
       }
       window.debouncedLayout();
+      refreshSlide();
   });
 
   onChildRemoved(boardRef, snap => {
@@ -1271,6 +1274,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
           delete localPosts[id];
       }
       window.debouncedLayout();
+      refreshSlide();
   });
 
   function getReactionIcon(type) { return type === 'thumb' ? '👍' : type === 'star' ? '⭐' : '❤️'; }
@@ -1524,13 +1528,14 @@ function initBoardApp(boardMeta, canOpenTrash) {
   };
 
   // 섹션이 없거나 지워진 글은 첫 번째 섹션에 둡니다 (섹션이 하나도 없으면 보드에 바로)
+  function sortedColumnIds () {
+    return Object.entries(localColumnsData).sort((a, b) => (a[1].order || 0) - (b[1].order || 0)).map(([cid]) => cid);
+  }
+  function placedColumnId (colId) { return localColumnsData[colId] ? colId : sortedColumnIds()[0]; }
+
   function placePost (el, colId) {
     let target = document.getElementById('board');
-    if (window.currentLayout === 'column') {
-      const cid = localColumnsData[colId] ? colId
-          : Object.entries(localColumnsData).sort((a, b) => (a[1].order || 0) - (b[1].order || 0))[0]?.[0];
-      target = document.getElementById(`colbody-${cid}`) || target;
-    }
+    if (window.currentLayout === 'column') target = document.getElementById(`colbody-${placedColumnId(colId)}`) || target;
     moveTo(target, el);
   }
 
@@ -1561,6 +1566,172 @@ function initBoardApp(boardMeta, canOpenTrash) {
       renderAuthor(localPosts[id], p); renderComments(localPosts[id], id, p);
     });
   }
+
+  /* ── 슬라이드쇼: 글을 한 장씩 크게 보기. 이름·반응·댓글은 보드에 그려진 것을 그대로 가져와 익명 설정을 따릅니다 ── */
+  const slide = { open: false, id: null, index: 0, shown: '' };
+  const slideEl = document.getElementById('slideshow');
+  const slideMain = document.getElementById('slideMain');
+
+  // 화면에 보이는 순서: 컬럼은 섹션별로, 나머지는 게시물 순서대로
+  function slideIds() {
+      const order = window.currentLayout === 'canvas' ? 'bottom' : document.getElementById('postOrderSelect').value;
+      const ids = sortByCreatedAt(Object.values(localPosts), order).map(el => el.id);
+      if (window.currentLayout !== 'column') return ids;
+      const sections = sortedColumnIds();
+      const rank = id => Math.max(0, sections.indexOf(allPostsData[id].columnId)); // 섹션이 없는 글은 첫 섹션
+      return ids.sort((a, b) => rank(a) - rank(b));
+  }
+
+  function renderSlideMain(p) {
+      slideMain.replaceChildren();
+      slideMain.scrollTop = 0;
+      const add = (parent, tag, cls, props = {}) => {
+          const el = Object.assign(document.createElement(tag), props);
+          el.className = cls; parent.appendChild(el); return el;
+      };
+      const linkUrl = typeof p.linkUrl === 'string' && /^https?:\/\//i.test(p.linkUrl) ? p.linkUrl : '';
+      const ytId = linkUrl ? window.getYoutubeId(linkUrl) : null;
+      const file = p.fileData || {};
+      const imgUrl = file.isImage ? window.safeImageUrl(file.url) : '';
+      const fileUrl = !file.isImage ? window.safeFileUrl(file.url) : '';
+
+      if (imgUrl || ytId) {
+          const media = add(slideMain, 'div', 'slide-media');
+          if (imgUrl) add(media, 'img', 'slide-img', { src: imgUrl, alt: '첨부 이미지' });
+          if (ytId) {
+              const play = add(media, 'button', 'slide-video', { type: 'button', title: '영상 재생' });
+              add(play, 'img', '', { src: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`, alt: '' });
+              add(play, 'span', 'yt-play-icon', { textContent: '▶' });
+              play.onclick = () => {
+                  const frame = add(media, 'iframe', 'slide-frame', { src: `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0`, allow: 'autoplay; encrypted-media; fullscreen', title: '영상' });
+                  play.replaceWith(frame);
+              };
+          }
+      }
+      if (p.content || linkUrl || fileUrl) {
+          const body = add(slideMain, 'div', 'slide-body');
+          if (p.content) add(body, 'div', 'slide-text', { textContent: String(p.content) });
+          if (linkUrl) add(body, 'a', 'slide-link', { href: linkUrl, target: '_blank', rel: 'noopener', textContent: ytId ? '🔗 유튜브에서 보기' : '🔗 참고 링크' });
+          if (fileUrl) add(body, 'a', 'slide-link', { href: fileUrl, download: String(file.name || '첨부파일'), textContent: `📁 ${file.name || '첨부파일'}` });
+      }
+      slideMain.classList.toggle('has-both', slideMain.children.length === 2);
+      fitSlideText();
+  }
+
+  // 화면에 들어가는 가장 큰 글자 크기를 고릅니다. 가장 작은 크기로도 넘치면 스크롤합니다.
+  function fitSlideText() {
+      const body = slideMain.querySelector('.slide-body');
+      if (!slide.open || !body) return;
+      for (const size of [72, 60, 50, 42, 36, 30, 26, 22]) {
+          body.style.fontSize = `${size}px`;
+          body.classList.toggle('is-long', size <= 30); // 긴 글은 왼쪽 정렬이 읽기 쉽습니다
+          if (body.scrollHeight <= body.clientHeight + 1 && body.scrollWidth <= body.clientWidth + 1) break;
+      }
+  }
+
+  function refreshSlide() {
+      if (!slide.open) return;
+      const ids = slideIds();
+      if (ids.length === 0) { window.closeSlideshow(); window.showToast('보여 줄 글이 없어요.'); return; }
+      // 보던 글이 지워지면 그 자리의 다음 글을 보여 줍니다
+      const at = ids.indexOf(slide.id);
+      slide.index = at >= 0 ? at : Math.min(slide.index, ids.length - 1);
+      slide.id = ids[slide.index];
+
+      const p = allPostsData[slide.id], el = localPosts[slide.id];
+      const section = window.currentLayout === 'column' ? localColumnsData[placedColumnId(p.columnId)] : null;
+      document.getElementById('slideSection').textContent = section ? String(section.title || '') : '';
+      document.getElementById('slideAuthor').textContent = el.querySelector('.post-author').textContent;
+      document.getElementById('slideCount').textContent = `${slide.index + 1} / ${ids.length}`;
+      document.getElementById('slidePrev').disabled = slide.index === 0;
+      document.getElementById('slideNext').disabled = slide.index === ids.length - 1;
+      document.getElementById('slideLikes').textContent = `${el.querySelector('.like-icon').textContent} ${el.querySelector('.like-count').textContent}`;
+
+      const comments = document.getElementById('slideComments');
+      const items = [...el.querySelectorAll('.comment-item')].map(item => {
+          const copy = item.cloneNode(true);
+          copy.querySelector('.comment-del')?.remove();
+          return copy;
+      });
+      comments.replaceChildren(...items);
+      comments.style.display = items.length ? '' : 'none';
+
+      slideEl.style.backgroundColor = '#ffffff';
+      slideEl.style.backgroundColor = p.color || '#ffffff';
+      // 댓글·반응만 바뀌었을 때는 본문을 다시 그리지 않습니다 (영상 재생·스크롤 유지)
+      const shown = JSON.stringify([slide.id, p.content, p.linkUrl, p.fileData]);
+      if (shown !== slide.shown) { slide.shown = shown; renderSlideMain(p); } else fitSlideText();
+  }
+
+  window.openSlideshow = () => {
+      window.closeModal('shareModal');
+      if (Object.keys(localPosts).length === 0) { window.showToast('보여 줄 글이 없어요.'); return; }
+      Object.assign(slide, { open: true, id: null, index: 0, shown: '' });
+      slideEl.style.display = 'flex';
+      refreshSlide();
+      slideEl.focus();
+      enterSlideFullscreen();
+  };
+
+  // 전체화면이 안 되는 기기에서도 화면을 덮는 창으로 그대로 쓸 수 있습니다
+  async function enterSlideFullscreen() {
+      // iPad·iPhone은 아래로 쓸어내리면 전체화면이 풀려, 긴 글을 넘겨 보다 닫힐 수 있어 쓰지 않습니다
+      const isApple = /iPad|iPhone/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      if (isApple || !document.documentElement.requestFullscreen) return;
+      try {
+          // 문서 전체를 전체화면으로 해야 안내 창과 알림도 함께 보입니다
+          await document.documentElement.requestFullscreen();
+          slide.full = true;
+          if (!slide.open) leaveSlideFullscreen(); // 전환되는 사이에 닫은 경우
+      } catch { /* 전체화면 없이 계속 */ }
+  }
+
+  function leaveSlideFullscreen() {
+      if (!slide.full) return;
+      slide.full = false;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  window.closeSlideshow = () => {
+      if (!slide.open) return;
+      slide.open = false; slide.shown = '';
+      slideEl.style.display = 'none';
+      slideMain.replaceChildren(); // 재생 중인 영상 정지
+      leaveSlideFullscreen();
+  };
+
+  window.moveSlide = step => {
+      const ids = slideIds();
+      const next = slide.index + step;
+      if (!slide.open || next < 0 || next >= ids.length) return;
+      slide.index = next; slide.id = ids[next];
+      refreshSlide();
+  };
+
+  document.addEventListener('keydown', e => {
+      if (!slide.open || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.getElementById('customDialog').style.display === 'flex') return;
+      if (e.key === ' ' && e.target.closest?.('button, a')) return; // 버튼 누르기와 겹치지 않게
+      const step = { ArrowRight: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+      if (step) { e.preventDefault(); window.moveSlide(step); }
+      else if (e.key === 'Escape') window.closeSlideshow();
+  });
+  // 전체화면에서 Esc를 누르면 브라우저가 먼저 전체화면만 풀므로 함께 닫습니다
+  document.addEventListener('fullscreenchange', () => {
+      // 영상만 전체화면으로 봤다가 나온 경우에는 닫지 않습니다
+      if (!document.fullscreenElement && slide.full) window.closeSlideshow();
+  });
+  window.addEventListener('resize', fitSlideText);
+
+  // 터치: 옆으로 밀어 넘기기
+  let swipe = null;
+  slideEl.addEventListener('pointerdown', e => { swipe = e.pointerType === 'touch' && e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+  slideEl.addEventListener('pointerup', e => {
+      if (!swipe || !e.isPrimary) return;
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; swipe = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) window.moveSlide(dx < 0 ? 1 : -1);
+  });
+  slideEl.addEventListener('pointercancel', () => { swipe = null; });
 
   window.updateSettings = () => {
       update(settingsRef, {

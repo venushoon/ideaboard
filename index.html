@@ -22,7 +22,7 @@
         window.addEventListener('touchmove', function() {}, {passive: false});
     });
 </script>
-<link rel="stylesheet" href="style.css?v=20261223-4">
+<link rel="stylesheet" href="style.css?v=20261223-5">
 </head>
 <body>
 
@@ -85,6 +85,7 @@
     </div>
     <div class="nav-right">
       <button class="nav-back" onclick="exitToLobby()" title="보드 목록으로">← 나가기</button>
+      <button class="btn-slides" onclick="openSlideshow()" title="글을 한 장씩 크게 보기">▶ 슬라이드쇼</button>
       <button class="btn-share" onclick="openShareModal()">📤 공유</button>
       <button class="nav-icon-btn" onclick="openSidebar()" title="설정">⚙️</button>
     </div>
@@ -275,6 +276,16 @@
                 <div class="share-action-right">›</div>
             </button>
             
+            <button class="share-action-btn slides-in-share" onclick="openSlideshow()">
+                <div class="share-action-left">
+                    <div class="share-icon-wrap">▶️</div>
+                    <div class="share-label-wrap">
+                        <span class="share-label">슬라이드쇼로 보기</span>
+                    </div>
+                </div>
+                <div class="share-action-right">›</div>
+            </button>
+
             <button class="share-action-btn" onclick="downloadImage()">
                 <div class="share-action-left">
                     <div class="share-icon-wrap">🖼️</div>
@@ -302,6 +313,24 @@
             <p>카메라로 QR 코드를 스캔하여 접속</p>
             <button class="btn qr-big-btn" onclick="showQRPresent()">🔍 크게 보기 (교실 화면용)</button>
         </div>
+    </div>
+</div>
+
+<div class="slideshow" id="slideshow" role="dialog" aria-modal="true" aria-label="슬라이드쇼" tabindex="-1" style="display:none;">
+    <div class="slide-top">
+        <span class="slide-section" id="slideSection"></span>
+        <span class="slide-author" id="slideAuthor"></span>
+        <span class="slide-count" id="slideCount"></span>
+        <button class="slide-close" onclick="closeSlideshow()" title="닫기 (Esc)" aria-label="닫기">✕</button>
+    </div>
+    <div class="slide-main" id="slideMain"></div>
+    <div class="slide-foot">
+        <button class="slide-nav" id="slidePrev" onclick="moveSlide(-1)" title="이전 (←)" aria-label="이전 글">‹</button>
+        <div class="slide-meta">
+            <span class="slide-likes" id="slideLikes"></span>
+            <div class="slide-comments" id="slideComments"></div>
+        </div>
+        <button class="slide-nav" id="slideNext" onclick="moveSlide(1)" title="다음 (→)" aria-label="다음 글">›</button>
     </div>
 </div>
 
@@ -432,6 +461,6 @@
 </aside>
 
 <div id="toast"></div>
-<script type="module" src="app.js?v=20261223-4"></script>
+<script type="module" src="app.js?v=20261223-5"></script>
 </body>
 </html>
