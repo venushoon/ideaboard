@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<meta name="theme-color" content="#f9fafb">
-<title>나만의 아이디어 보드 (Ultimate)</title>
+<meta name="theme-color" content="#1f5143">
+<title>아이디어보드</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Serif+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -22,89 +23,114 @@
         window.addEventListener('touchmove', function() {}, {passive: false});
     });
 </script>
-<link rel="stylesheet" href="style.css?v=20261223-5">
+<link rel="stylesheet" href="style.css?v=20261223-6">
 </head>
 <body>
 
+<!-- 아이콘 (선 색은 글자색을 따릅니다) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M10 8l4.5 2.5L10 13zM8 21h8"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 14h2.5v2.5M20.5 14v6.5H14M17.5 20.5v-1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19z"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 5h16v11h-8l-5 4v-4H4z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M19.5 11.5l-7.8 7.8a5 5 0 0 1-7-7l8-8a3.4 3.4 0 0 1 4.8 4.8l-7.8 7.8a1.7 1.7 0 0 1-2.5-2.4l7-7"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7L12 17.7"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.7" cy="9.7" r="1.6"/><path d="M4 17l5-4.5 3.5 3L16 12l4.5 4.5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.5h8l4.5 4.5v12.5H6zM13.5 3.5V8.5h5M9 13h6M9 16.5h6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+</svg>
+
 <div id="loginView" style="display: none;">
-    <div class="login-container">
-        <h1 class="login-logo">📋 아이디어 보드</h1>
-        <p class="login-sub">당신의 교실을 연결하는 가장 완벽한 방법</p>
-        
-        <div class="login-box">
-            <button class="btn-google" onclick="signInWithGoogle()">
-                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
-                선생님 구글 로그인
-            </button>
-            <div class="login-divider"><span>또는 학생/게스트 참가</span></div>
-            <div class="code-box">
-                <input type="text" id="roomCodeInput" class="code-input" placeholder="참여 코드 6자리 입력" maxlength="6" onkeydown="if(event.key==='Enter') enterWithCode()">
-                <button class="btn-enter" onclick="enterWithCode()">입장</button>
+    <main class="login-board">
+        <h1 class="paper-title" aria-label="아이디어보드"><span aria-hidden="true">아</span><span aria-hidden="true">이</span><span aria-hidden="true">디</span><span aria-hidden="true">어</span><span aria-hidden="true">보</span><span aria-hidden="true">드</span></h1>
+
+        <form class="login-code" onsubmit="event.preventDefault(); enterWithCode()">
+            <label for="roomCodeInput">선생님이 알려 준 참여 코드</label>
+            <div class="code-field">
+                <input type="text" id="roomCodeInput" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text">
+                <div class="code-slots" id="codeSlots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
             </div>
+            <button class="btn-enter" type="submit">보드 들어가기</button>
+        </form>
+
+        <div class="login-teacher">
+            <span>보드를 만드는 선생님은</span>
+            <button class="btn-google" onclick="signInWithGoogle()">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
+                Google로 로그인
+            </button>
         </div>
-    </div>
+    </main>
 </div>
 
 <div id="lobbyView">
   <header class="lobby-header">
-    <h1 class="lobby-logo"><span>📋</span>나의 보드</h1>
+    <p class="lobby-logo"><img src="favicon.svg" alt="" width="30" height="30">아이디어보드</p>
     <div class="header-btn-group">
-        <button id="adminBtn" class="btn-new" style="background: var(--navy); color: white; border: none; display: none;" onclick="openMasterAdmin()">👑 마스터 관리자</button>
-        <button class="btn-new" style="background: var(--ink-2);" onclick="openStorageManager()">💾 용량 정리</button>
-        <button class="btn-new" style="background: transparent; color: var(--ink); border: 1px solid var(--border); box-shadow: none;" onclick="logout()">로그아웃</button>
+        <button id="adminBtn" class="btn-quiet" style="display: none;" onclick="openMasterAdmin()">전체 보드 관리</button>
+        <button class="btn-quiet" onclick="openStorageManager()">용량 정리</button>
+        <button class="btn-quiet" onclick="logout()">로그아웃</button>
     </div>
   </header>
-  
-  <div class="lobby-content-scroll">
-      <div class="lobby-hero">
-        <h2 class="lobby-hero-title">환영합니다, <span id="userDisplayName">선생님</span>!</h2>
-        <p class="lobby-hero-sub">내 구글 계정에 저장된 프라이빗 보드 목록입니다.</p>
-      </div>
-      <main class="lobby-main">
-        <p class="section-label">내 보드 목록</p>
-        <div class="board-grid" id="boardGrid"></div>
-    
-        <div id="trashSection" style="margin-top: 64px; display: none;">
-          <p class="section-label" style="color: var(--ink-3);">🗑️ 휴지통 (삭제 후 15일 뒤 완전 삭제)</p>
-          <div class="board-grid" id="trashGrid"></div>
+
+  <main class="lobby-content-scroll">
+      <div class="lobby-main">
+        <div class="lobby-head">
+          <h1 class="lobby-title"><span id="userDisplayName">선생님</span>의 보드</h1>
+          <button class="btn btn-submit btn-new" onclick="createBoardFromLobby()"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>새 보드 만들기</button>
         </div>
-      </main>
-  </div>
-  
-  <button class="lobby-fab" onclick="createBoardFromLobby()" title="새 보드 만들기">＋</button>
+        <div class="board-grid" id="boardGrid"></div>
+
+        <section id="trashSection" class="trash-section" style="display: none;">
+          <h2 class="trash-title">휴지통</h2>
+          <p class="trash-note">옮긴 지 15일이 지나면 완전히 지워져요.</p>
+          <div class="board-grid" id="trashGrid"></div>
+        </section>
+
+        <button class="btn-text-danger" id="withdrawBtn" style="display:none;" onclick="withdrawAccount()">서비스 탈퇴</button>
+      </div>
+  </main>
 </div>
 
 <div id="appView">
   <nav class="top-nav">
     <div class="nav-left">
-      <div class="board-header-info" onclick="openSidebar()" title="보드 정보 수정하기">
-        <div class="board-title-row"><h1 class="board-title-text" id="boardTitleText">함께 배움 보드</h1><span id="accessChip" class="access-chip" style="display:none;"><span class="access-icon"></span><span class="access-text"></span></span></div>
-        <p class="board-desc-text" id="boardDescText">초대 코드: <span id="displayRoomCode" style="font-weight: 800; color: var(--primary);">로딩중</span></p>
+      <div class="board-header-info" onclick="openSidebar()">
+        <div class="board-title-row"><h1 class="board-title-text" id="boardTitleText">아이디어보드</h1><span id="accessChip" class="access-chip" style="display:none;"><span class="access-icon"></span><span class="access-text"></span></span></div>
+        <p class="board-desc-text">참여 코드 <strong id="displayRoomCode">확인 중</strong></p>
         <p class="board-desc-text board-desc-line" id="boardDescLine" style="display:none;"></p>
       </div>
     </div>
     <div class="nav-right">
-      <button class="nav-back" onclick="exitToLobby()" title="보드 목록으로">← 나가기</button>
-      <button class="btn-slides" onclick="openSlideshow()" title="글을 한 장씩 크게 보기">▶ 슬라이드쇼</button>
-      <button class="btn-share" onclick="openShareModal()">📤 공유</button>
-      <button class="nav-icon-btn" onclick="openSidebar()" title="설정">⚙️</button>
+      <button class="nav-btn nav-back" onclick="exitToLobby()" title="보드 목록으로"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>나가기</span></button>
+      <button class="nav-btn btn-slides" onclick="openSlideshow()" title="글을 한 장씩 크게 보기"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>슬라이드쇼</span></button>
+      <button class="nav-btn nav-icon-btn" onclick="openSidebar()" title="보드 설정"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>설정</span></button>
+      <button class="nav-btn btn-share" onclick="openShareModal()"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span>공유</span></button>
     </div>
   </nav>
 
   <div id="board" data-layout="canvas"></div>
 
-  <button class="fab" onclick="openWriteModal(null)" title="아이디어 남기기">＋</button>
+  <button class="fab" onclick="openWriteModal(null)"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>글쓰기</span></button>
 </div>
 
 <div class="overlay" id="customDialog" style="z-index: 999999;">
-    <div class="modal-content" style="max-width: 360px; text-align: center; padding: 32px 24px;">
-        <div id="cdIcon" style="font-size: 3rem; margin-bottom: 16px;">💡</div>
-        <h3 id="cdTitle" style="margin: 0 0 12px 0; font-size: 1.3rem; font-weight: 900; color: var(--ink);">알림</h3>
-        <p id="cdMessage" style="color: var(--ink-3); font-size: 0.95rem; margin-bottom: 24px; line-height: 1.5; word-break: keep-all;"></p>
-        <input type="text" id="cdInput" class="modal-input" style="display: none; margin-bottom: 24px; text-align: center; font-weight: 800;" onkeydown="if(event.key==='Enter') document.getElementById('cdConfirmBtn').click();">
-        <div style="display: flex; gap: 12px; justify-content: center;">
-            <button id="cdCancelBtn" class="btn btn-cancel" style="flex: 1; display: none;">취소</button>
-            <button id="cdConfirmBtn" class="btn btn-primary" style="flex: 1; padding: 14px !important;">확인</button>
+    <div class="modal-content dialog" role="alertdialog" aria-modal="true" aria-labelledby="cdTitle" aria-describedby="cdMessage">
+        <h3 id="cdTitle">알림</h3>
+        <p id="cdMessage"></p>
+        <input type="text" id="cdInput" class="modal-input" aria-labelledby="cdMessage" style="display: none;" onkeydown="if(event.key==='Enter' && !event.isComposing) document.getElementById('cdConfirmBtn').click();">
+        <div class="btn-wrap">
+            <button id="cdCancelBtn" class="btn btn-cancel" style="display: none;">취소</button>
+            <button id="cdConfirmBtn" class="btn btn-submit">확인</button>
         </div>
     </div>
 </div>
@@ -112,19 +138,17 @@
 <div class="overlay" id="adminModal" onclick="closeBgClick(event,'adminModal')">
   <div class="modal-content" style="max-width: 800px; max-height: 85vh; display: flex; flex-direction: column;">
       <div class="modal-header">
-          <h3 style="margin:0;">👑 마스터 관리자 대시보드</h3>
-          <button class="modal-close" onclick="closeModal('adminModal')">✕</button>
+          <h3>전체 보드 관리</h3>
+          <button class="modal-close" onclick="closeModal('adminModal')" title="닫기" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
-      <div style="background: #fef2f2; padding: 16px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #fecaca;">
-          <p style="margin:0; font-size:0.9rem; color: #991b1b; font-weight: 800;">서버에 생성된 모든 보드를 열람하고 관리합니다. 강제 삭제 시 복구가 불가능하므로 주의하세요.</p>
-      </div>
+      <p class="notice notice-danger">서버에 있는 모든 보드가 보여요. 강제 삭제한 보드는 되살릴 수 없어요.</p>
       <div style="overflow-y: auto; flex: 1; padding-right: 8px;">
           <table class="admin-table">
               <thead>
                   <tr>
                       <th>보드 이름</th>
-                      <th>초대 코드</th>
-                      <th>생성자 UID</th>
+                      <th>참여 코드</th>
+                      <th>만든 사람</th>
                       <th>관리</th>
                   </tr>
               </thead>
@@ -136,28 +160,23 @@
 </div>
 
 <div class="overlay" id="storageModal" onclick="closeBgClick(event,'storageModal')">
-  <div class="modal-content" style="max-width: 450px;">
+  <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
-          <h3 style="margin:0;">💾 데이터 용량 관리</h3>
-          <button class="modal-close" onclick="closeModal('storageModal')">✕</button>
+          <h3>용량 정리</h3>
+          <button class="modal-close" onclick="closeModal('storageModal')" title="닫기" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
-      <div style="background: var(--primary-soft); padding: 16px; border-radius: 12px; margin-bottom: 24px;">
-          <p style="margin:0 0 8px 0; font-weight:800; color: var(--navy);">🔥 Firebase 기본 무료 제공량: 1GB</p>
-          <p style="margin:0; font-size:0.85rem; color: var(--ink-2); line-height: 1.4;">사진이나 대용량 파일을 많이 첨부하면 데이터가 빠르게 찰 수 있습니다. 아래 버튼을 통해 불필요해진 '사진 및 첨부파일'만 깔끔하게 지워보세요! (작성된 글과 댓글은 지워지지 않습니다.)</p>
-      </div>
-      <div style="text-align: center; margin-bottom: 24px;">
-          <p id="storageText" style="font-size: 1.1rem; font-weight: 800; color: var(--ink); margin-bottom: 16px;">용량을 계산해볼까요?</p>
-          <button id="calcBtn" class="btn" style="background: var(--navy); color: white;" onclick="calculateStorage()">현재 첨부파일 사용량 계산하기</button>
-      </div>
-      <button id="cleanBtn" class="btn-danger" style="display:none; width: 100%;" onclick="cleanUpFiles()">🚨 전체 보드의 사진/첨부파일 일괄 삭제</button>
+      <p class="notice">이 사이트의 모든 보드를 합쳐 1GB까지 무료로 쓸 수 있어요. 사진과 첨부파일을 지우면 자리가 생기고, 글과 댓글은 그대로 남아요.</p>
+      <p id="storageText" class="storage-text">첨부파일이 얼마나 쌓였는지 확인해 보세요.</p>
+      <button id="calcBtn" class="btn btn-submit btn-block" onclick="calculateStorage()">사용량 확인하기</button>
+      <button id="cleanBtn" class="btn btn-danger btn-block" style="display:none;" onclick="cleanUpFiles()">모든 보드의 첨부파일 지우기</button>
   </div>
 </div>
 
 <div class="overlay" id="copyBoardModal" onclick="if(event.target===this) closeCopyBoard()">
   <div class="modal-content" style="max-width: 440px;">
     <div class="modal-header">
-      <h3 style="margin:0;">📑 보드 복제</h3>
-      <button class="modal-close" onclick="closeCopyBoard()">✕</button>
+      <h3>보드 복제</h3>
+      <button class="modal-close" onclick="closeCopyBoard()" title="닫기" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div class="field">
       <label class="field-label" for="copyBoardTitle">새 보드 이름</label>
@@ -167,151 +186,98 @@
     <p class="field-hint">섹션과 설정이 그대로 복사돼요. 학생 글과 댓글, 반응은 복사되지 않아요.</p>
     <div class="btn-wrap" style="margin-top: 20px;">
       <button class="btn btn-cancel" onclick="closeCopyBoard()">취소</button>
-      <button class="btn btn-submit" id="copyBoardBtn" style="background:var(--primary);" onclick="copyBoard()">복제하기</button>
+      <button class="btn btn-submit" id="copyBoardBtn" onclick="copyBoard()">복제하기</button>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="nameModal">
-  <div class="modal-content" style="text-align: center; max-width:400px;">
-    <span style="font-size:3.5rem; display:block; margin-bottom:12px;">👋</span>
-    <h2 style="font-weight:900; font-size: 1.5rem; margin:0 0 8px 0; color: var(--ink);">반가워요!</h2>
-    <p style="color:var(--ink-3); margin-bottom:24px;">보드에서 사용할 이름을 입력해 주세요.</p>
-    <input id="nameInput" class="modal-input" style="text-align:center; font-weight:800; font-size:1.15rem; margin-bottom:24px;" type="text" placeholder="이름 또는 닉네임" onkeydown="if(event.key==='Enter') confirmName()">
-    <button class="btn-primary" onclick="confirmName()">시작하기</button>
+  <div class="modal-content dialog">
+    <h3>이름을 알려 주세요</h3>
+    <p>글과 댓글에 이 이름이 함께 보여요.</p>
+    <input id="nameInput" class="modal-input" type="text" placeholder="이름 또는 별명" aria-label="이름 또는 별명" onkeydown="if(event.key==='Enter') confirmName()">
+    <div class="btn-wrap"><button class="btn btn-submit" onclick="confirmName()">시작하기</button></div>
   </div>
 </div>
 
 <div class="overlay" id="writeModal" onclick="closeBgClick(event,'writeModal')">
   <div class="modal-content">
     <div class="modal-header">
-      <h3 id="writeModalTitle" style="margin:0;">어떤 아이디어를 나눌까요?</h3>
-      <button class="modal-close" onclick="closeModal('writeModal')">✕</button>
+      <h3 id="writeModalTitle">어떤 아이디어를 나눌까요?</h3>
+      <button class="modal-close" onclick="closeModal('writeModal')" title="닫기" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+
+    <!-- 고른 색의 종이에 바로 쓰는 모양 -->
+    <div class="note-paper" id="notePaper">
+      <textarea id="postInput" class="modal-textarea" aria-label="내용" placeholder="여기에 적어 주세요"></textarea>
+      <div class="char-counter"><span class="key-hint">Ctrl+Enter로 바로 게시</span><span><span id="charCount">0</span> / 1000자</span></div>
+    </div>
+    <div class="color-row" id="colorPicker" role="group" aria-label="종이 색">
+      <button type="button" class="color-opt active" data-color="#ffffff" style="background:#ffffff;" title="흰색" aria-label="흰색"></button><button type="button" class="color-opt" data-color="#fef08a" style="background:#fef08a;" title="노랑" aria-label="노랑"></button><button type="button" class="color-opt" data-color="#a7f3d0" style="background:#a7f3d0;" title="초록" aria-label="초록"></button><button type="button" class="color-opt" data-color="#bfdbfe" style="background:#bfdbfe;" title="파랑" aria-label="파랑"></button><button type="button" class="color-opt" data-color="#fbcfe8" style="background:#fbcfe8;" title="분홍" aria-label="분홍"></button><button type="button" class="color-opt" data-color="#e9d5ff" style="background:#e9d5ff;" title="보라" aria-label="보라"></button>
     </div>
 
     <div class="field">
-      <label class="field-label">내용</label>
-      <textarea id="postInput" class="modal-textarea" placeholder="자유롭게 의견을 적어주세요…"></textarea>
-      <div class="char-counter"><span id="charCount">0</span> / 1000자 · Ctrl+Enter로 바로 게시</div>
-    </div>
-    
-    <div class="field">
-      <label class="field-label">파일 첨부</label>
+      <span class="field-label">사진·파일</span>
       <div class="file-upload-wrap">
-          <label class="file-btn" for="fileInput">📎 파일 선택</label>
+          <label class="file-btn" for="fileInput"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>파일 선택</label>
           <input type="file" id="fileInput" class="file-input" accept="*/*" onchange="handleFileUpload(event)">
           <span class="file-name" id="fileNameDisplay">선택된 파일 없음</span>
       </div>
       <div class="file-preview-wrap" id="filePreviewWrap">
-          <img src="" id="filePreviewImg" class="file-preview" style="display:none;">
+          <img src="" id="filePreviewImg" class="file-preview" alt="첨부한 사진" style="display:none;">
           <div id="filePreviewFile" class="file-preview-doc" style="display:none;"></div>
-          <button class="file-remove" onclick="removeFile()">✕</button>
+          <button class="file-remove" onclick="removeFile()" title="첨부 지우기" aria-label="첨부 지우기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
-      <p class="field-hint">이미지를 복사해 붙여넣거나(Ctrl+V), 파일을 이 창으로 끌어다 놓아도 첨부돼요.</p>
+      <p class="field-hint paste-hint">사진을 붙여넣거나(Ctrl+V) 파일을 이 창에 끌어다 놓아도 돼요.</p>
     </div>
 
     <div class="field">
-      <label class="field-label">참고 링크</label>
-      <input id="linkUrlInput" class="modal-input" type="url" placeholder="https://…">
-    </div>
-
-    <div class="color-row" id="colorPicker">
-      <div class="color-opt active" data-color="#ffffff" style="background:#ffffff; border: 1px solid var(--border);"></div>
-      <div class="color-opt" data-color="#fef08a" style="background:#fef08a;"></div>
-      <div class="color-opt" data-color="#a7f3d0" style="background:#a7f3d0;"></div>
-      <div class="color-opt" data-color="#bfdbfe" style="background:#bfdbfe;"></div>
-      <div class="color-opt" data-color="#fbcfe8" style="background:#fbcfe8;"></div>
-      <div class="color-opt" data-color="#e9d5ff" style="background:#e9d5ff;"></div>
+      <label class="field-label" for="linkUrlInput">링크</label>
+      <input id="linkUrlInput" class="modal-input" type="url" placeholder="https://">
     </div>
 
     <div class="btn-wrap">
       <button class="btn btn-cancel" onclick="closeModal('writeModal')">취소</button>
-      <button class="btn btn-submit" id="submitPostBtn" style="background:var(--primary);" onclick="submitPost()" disabled>게시하기</button>
+      <button class="btn btn-submit" id="submitPostBtn" onclick="submitPost()" disabled>게시하기</button>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="imageViewerModal" onclick="closeBgClick(event,'imageViewerModal')">
     <div class="viewer-content">
-        <button class="viewer-close" onclick="closeModal('imageViewerModal')">✕</button>
+        <button class="viewer-close" onclick="closeModal('imageViewerModal')" title="닫기" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
         <img id="imageViewerImg" src="">
     </div>
 </div>
 
 <div class="overlay" id="shareModal" onclick="closeBgClick(event,'shareModal')">
-    <div class="modal-content" style="max-width: 400px;">
+    <div class="modal-content">
         <div class="modal-header">
-            <h3 style="margin:0;">📤 보드 공유하기</h3>
-            <button class="modal-close" onclick="closeModal('shareModal')">✕</button>
+            <h3>보드 공유하기</h3>
+            <button class="modal-close" onclick="closeModal('shareModal')" title="닫기" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
         </div>
-        
-        <div class="share-info">
-            <div class="share-info-label">보드 주소</div>
-            <div class="share-url-row">
-                <span class="share-url" id="shareUrlText"></span>
-                <button class="share-copy-mini" onclick="copyShareUrl()">복사</button>
+
+        <div class="share-main">
+            <div id="qrContainer">
+                <div id="qrBox"></div>
+                <img id="qrImg" src="" alt="QR 코드" style="display:none;">
             </div>
-            <div class="share-info-label" style="margin-top:14px;">참여 코드 <span class="share-info-sub">QR이 안 될 때 입력하세요</span></div>
-            <div class="share-code" id="shareRoomCode">······</div>
+            <div class="share-info">
+                <p class="share-info-label if-code">참여 코드</p>
+                <div class="code-tiles if-code" id="shareRoomCode"></div>
+                <p class="share-info-label">보드 주소</p>
+                <p class="share-url" id="shareUrlText"></p>
+                <div class="share-buttons">
+                    <button class="btn btn-submit" onclick="showQRPresent()"><svg class="ic" aria-hidden="true"><use href="#i-expand"/></svg>교실 화면에 크게</button>
+                    <button class="btn btn-cancel" onclick="copyShareUrl()"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>주소 복사</button>
+                </div>
+            </div>
         </div>
 
-        <div class="share-list">
-            <button class="share-action-btn" onclick="copyLink()">
-                <div class="share-action-left">
-                    <div class="share-icon-wrap">🔗</div>
-                    <div class="share-label-wrap">
-                        <span class="share-label">링크 복사</span>
-                    </div>
-                </div>
-                <div class="share-action-right">›</div>
-            </button>
-            
-            <button class="share-action-btn" onclick="showQR()">
-                <div class="share-action-left">
-                    <div class="share-icon-wrap">📱</div>
-                    <div class="share-label-wrap">
-                        <span class="share-label">QR 코드 보기</span>
-                    </div>
-                </div>
-                <div class="share-action-right">›</div>
-            </button>
-            
-            <button class="share-action-btn slides-in-share" onclick="openSlideshow()">
-                <div class="share-action-left">
-                    <div class="share-icon-wrap">▶️</div>
-                    <div class="share-label-wrap">
-                        <span class="share-label">슬라이드쇼로 보기</span>
-                    </div>
-                </div>
-                <div class="share-action-right">›</div>
-            </button>
-
-            <button class="share-action-btn" onclick="downloadImage()">
-                <div class="share-action-left">
-                    <div class="share-icon-wrap">🖼️</div>
-                    <div class="share-label-wrap">
-                        <span class="share-label">이미지(JPEG)로 저장</span>
-                    </div>
-                </div>
-                <div class="share-action-right">›</div>
-            </button>
-            
-            <button class="share-action-btn" onclick="downloadPDF()">
-                <div class="share-action-left">
-                    <div class="share-icon-wrap" id="pdfIconWrap">📄</div>
-                    <div class="share-label-wrap">
-                        <span class="share-label" id="pdfTextWrap">PDF 문서로 저장</span>
-                    </div>
-                </div>
-                <div class="share-action-right">›</div>
-            </button>
-        </div>
-
-        <div id="qrContainer">
-            <div id="qrBox"></div>
-            <img id="qrImg" src="" alt="QR Code" style="display:none;">
-            <p>카메라로 QR 코드를 스캔하여 접속</p>
-            <button class="btn qr-big-btn" onclick="showQRPresent()">🔍 크게 보기 (교실 화면용)</button>
+        <div class="share-save">
+            <button class="share-action-btn slides-in-share" onclick="openSlideshow()"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>슬라이드쇼</span></button>
+            <button class="share-action-btn" onclick="downloadImage()"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>이미지로 저장</span></button>
+            <button class="share-action-btn" onclick="downloadPDF()"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span id="pdfTextWrap">PDF로 저장</span></button>
         </div>
     </div>
 </div>
@@ -321,146 +287,133 @@
         <span class="slide-section" id="slideSection"></span>
         <span class="slide-author" id="slideAuthor"></span>
         <span class="slide-count" id="slideCount"></span>
-        <button class="slide-close" onclick="closeSlideshow()" title="닫기 (Esc)" aria-label="닫기">✕</button>
+        <button class="slide-close" onclick="closeSlideshow()" title="닫기 (Esc)" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div class="slide-main" id="slideMain"></div>
     <div class="slide-foot">
-        <button class="slide-nav" id="slidePrev" onclick="moveSlide(-1)" title="이전 (←)" aria-label="이전 글">‹</button>
+        <button class="slide-nav" id="slidePrev" onclick="moveSlide(-1)" title="이전 (←)" aria-label="이전 글"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg></button>
         <div class="slide-meta">
             <span class="slide-likes" id="slideLikes"></span>
             <div class="slide-comments" id="slideComments"></div>
         </div>
-        <button class="slide-nav" id="slideNext" onclick="moveSlide(1)" title="다음 (→)" aria-label="다음 글">›</button>
+        <button class="slide-nav" id="slideNext" onclick="moveSlide(1)" title="다음 (→)" aria-label="다음 글"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
     </div>
 </div>
 
 <div class="qr-present" id="qrPresent" onclick="closeQRPresent()">
-    <button class="qr-present-close" onclick="closeQRPresent()">✕</button>
+    <button class="qr-present-close" onclick="closeQRPresent()" title="닫기" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     <div class="qr-present-inner">
-        <h2 class="qr-present-title" id="qrPresentTitle">아이디어 보드</h2>
-        <p class="qr-present-sub">휴대폰·태블릿 카메라로 QR 코드를 찍어 입장하세요</p>
+        <h2 class="qr-present-title" id="qrPresentTitle">아이디어보드</h2>
         <div class="qr-present-box" id="qrPresentBox"></div>
-        <div class="qr-present-code-label">참여 코드</div>
-        <div class="qr-present-code" id="qrPresentCode">······</div>
-        <div class="qr-present-url" id="qrPresentUrl"></div>
-        <p class="qr-present-hint">아무 곳이나 누르면 닫힙니다</p>
+        <div class="qr-present-side">
+            <p class="qr-present-sub">카메라로 QR 코드를 찍<span class="if-code">거나<br>참여 코드를 넣</span>어 들어오세요</p>
+            <div class="code-tiles if-code" id="qrPresentCode"></div>
+            <p class="qr-present-url" id="qrPresentUrl"></p>
+        </div>
     </div>
 </div>
 
 <div class="sidebar-overlay" id="sbOverlay" onclick="closeSidebar()"></div>
-<aside class="sidebar" id="adminSidebar">
+<aside class="sidebar" id="adminSidebar" aria-label="보드 설정">
   <div class="sb-header">
-    <h3 class="sb-title">설정</h3>
-    <button class="modal-close" style="background:transparent;" onclick="closeSidebar()">✕</button>
+    <h2 class="sb-title">보드 설정</h2>
+    <p class="sb-note">바꾸면 바로 저장돼요</p>
+    <button class="modal-close" onclick="closeSidebar()" title="닫기" aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
   <div class="sidebar-body">
-    
-    <div class="setting-section">
-        <h4 class="setting-section-title">보드 정보</h4>
-        <div class="setting-card">
-            <div class="setting-item-col">
-                <label class="setting-label">제목</label>
-                <input type="text" id="sbTitleInput" class="sb-input" onchange="updateSettings()" placeholder="보드 제목">
-            </div>
-            <div class="setting-item-col">
-                <label class="setting-label">설명</label>
-                <textarea id="sbDescInput" class="sb-input sb-textarea" onchange="updateSettings()" placeholder="설명을 자유롭게 작성해주세요."></textarea>
-            </div>
-        </div>
-    </div>
 
-    <div class="setting-section">
-        <h4 class="setting-section-title">모양 및 레이아웃</h4>
-        <div class="setting-card">
-            <div class="setting-item-horiz">
-                <div class="setting-info">
-                    <h4>형식 (Layout)</h4>
-                </div>
-                <select id="layoutSelect" class="form-select-sm" onchange="updateSettings()" style="width:160px;">
-                    <option value="canvas">🎨 캔버스</option>
-                    <option value="wall">🧱 담벼락 (자동 정렬)</option>
-                    <option value="column">🏛️ 컬럼 (섹션 분류)</option>
-                </select>
-            </div>
-            <div class="setting-item-horiz">
-                <div class="setting-info">
-                    <h4>글꼴</h4>
-                </div>
-                <select id="fontSelect" class="form-select-sm" onchange="updateSettings()" style="width:160px;">
-                    <option value="'Pretendard', sans-serif">기본 고딕</option>
-                    <option value="'Gowun Dodum', sans-serif">고운 돋움</option>
-                </select>
-            </div>
-            <div class="setting-item-horiz">
-                <div class="setting-info">
-                    <h4>배경색</h4>
-                </div>
-                <select id="bgSelect" class="form-select-sm" onchange="updateSettings()" style="width:160px;">
-                    <option value="#f9fafb">기본 크림</option>
-                    <option value="#f1f5f9">차분한 회색</option>
-                    <option value="#fdf4ff">파스텔 보라</option>
-                    <option value="#f0fdf4">파스텔 초록</option>
-                    <option value="#f0f9ff">파스텔 스카이</option>
-                    <option value="#111827">다크 모드</option>
-                </select>
-            </div>
-        </div>
-    </div>
+    <section class="set-group">
+        <label class="set-label" for="sbTitleInput">제목</label>
+        <input type="text" id="sbTitleInput" class="sb-input sb-title-field" onchange="updateSettings()" placeholder="보드 제목">
+        <label class="set-label" for="sbDescInput">설명</label>
+        <textarea id="sbDescInput" class="sb-input sb-textarea" onchange="updateSettings()" placeholder="학생에게 보여 줄 안내를 적어 주세요"></textarea>
+    </section>
 
-    <div class="setting-section">
-      <h4 class="setting-section-title">참여 및 상호작용</h4>
-      <div class="setting-card">
-          <div class="setting-item-horiz">
-            <div class="setting-info">
-              <h4>학생 참여 권한</h4>
-            </div>
-            <select id="accessSelect" class="form-select-sm" onchange="updateSettings()" style="width:160px;">
-                <option value="write">✏️ 글쓰기 가능</option>
-                <option value="comment">💬 댓글·반응만</option>
-                <option value="read">🔒 읽기 전용</option>
-            </select>
+    <section class="set-group">
+        <h3 class="set-title">학생이 할 수 있는 일</h3>
+          <div class="seg seg-tall" data-pick="accessSelect" role="radiogroup" aria-label="학생이 할 수 있는 일">
+            <label class="seg-item" data-hint="글, 댓글, 반응을 모두 할 수 있어요."><input type="radio" name="pick-accessSelect" value="write"><span class="seg-face"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>글쓰기</span></label>
+            <label class="seg-item" data-hint="새 글은 막고 댓글과 반응만 받아요."><input type="radio" name="pick-accessSelect" value="comment"><span class="seg-face"><svg class="ic" aria-hidden="true"><use href="#i-comment"/></svg>댓글·반응만</span></label>
+            <label class="seg-item" data-hint="글과 댓글을 모두 막고 보기만 해요."><input type="radio" name="pick-accessSelect" value="read"><span class="seg-face"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>읽기만</span></label>
           </div>
-          <div class="setting-item-horiz">
-            <div class="setting-info">
-              <h4>새 게시물 위치</h4>
-            </div>
-            <select id="postOrderSelect" class="form-select-sm" onchange="updateSettings()" style="width:120px;">
-                <option value="bottom">최하단</option>
-                <option value="top">최상단</option>
-            </select>
-          </div>
-          <div class="setting-item-horiz">
-            <div class="setting-info">
-              <h4>비밀 모드 (익명)</h4>
-            </div>
-            <label class="toggle-switch"><input type="checkbox" id="anonToggle" onchange="updateSettings()"><span class="slider"></span></label>
-          </div>
-          <div class="setting-item-horiz">
-            <div class="setting-info">
-              <h4>댓글</h4>
-            </div>
-            <label class="toggle-switch"><input type="checkbox" id="commentToggle" onchange="updateSettings()" checked><span class="slider"></span></label>
-          </div>
-          <div class="setting-item-horiz">
-                <div class="setting-info">
-                    <h4>반응 (리액션)</h4>
-                </div>
-                <select id="reactionSelect" class="form-select-sm" onchange="updateSettings()" style="width:120px;">
-                    <option value="like">❤️ 좋아요</option>
-                    <option value="thumb">👍 최고</option>
-                    <option value="star">⭐ 별점</option>
-                    <option value="none">🚫 없음</option>
-                </select>
-          </div>
-      </div>
-    </div>
+        <p class="set-hint" data-hint-for="accessSelect"></p>
+        <select id="accessSelect" onchange="updateSettings()" hidden>
+            <option value="write"></option><option value="comment"></option><option value="read"></option>
+        </select>
+    </section>
 
-    <button class="btn-danger" style="margin-bottom: 12px;" onclick="clearBoard()">🗑️ 현재 보드의 게시물 전체 삭제</button>
-    <button class="btn-danger" style="background: transparent; color: var(--ink-3); border: 1px solid var(--border);" id="withdrawBtn" onclick="withdrawAccount()" style="display:none;">🚨 서비스 탈퇴 및 모든 데이터 파기</button>
+    <section class="set-group">
+        <h3 class="set-title">글 놓는 방식</h3>
+          <div class="seg seg-art" data-pick="layoutSelect" role="radiogroup" aria-label="글 놓는 방식">
+            <label class="seg-item"><input type="radio" name="pick-layoutSelect" value="canvas"><span class="seg-face"><svg class="layout-art" viewBox="0 0 96 60" aria-hidden="true"><rect x="8" y="8" width="24" height="18" rx="1.5" fill="#fef08a"/><rect x="38" y="18" width="24" height="16" rx="1.5" fill="#ffffff"/><rect x="68" y="6" width="20" height="18" rx="1.5" fill="#bfdbfe"/><rect x="16" y="34" width="22" height="18" rx="1.5" fill="#a7f3d0"/><rect x="60" y="36" width="26" height="16" rx="1.5" fill="#fbcfe8"/></svg><strong>캔버스</strong><small>자유롭게</small></span></label>
+            <label class="seg-item"><input type="radio" name="pick-layoutSelect" value="wall"><span class="seg-face"><svg class="layout-art" viewBox="0 0 96 60" aria-hidden="true"><rect x="8" y="6" width="24" height="20" rx="1.5" fill="#fef08a"/><rect x="36" y="6" width="24" height="30" rx="1.5" fill="#ffffff"/><rect x="64" y="6" width="24" height="16" rx="1.5" fill="#bfdbfe"/><rect x="8" y="30" width="24" height="24" rx="1.5" fill="#a7f3d0"/><rect x="36" y="40" width="24" height="14" rx="1.5" fill="#fbcfe8"/><rect x="64" y="26" width="24" height="28" rx="1.5" fill="#fef08a"/></svg><strong>담벼락</strong><small>차곡차곡</small></span></label>
+            <label class="seg-item"><input type="radio" name="pick-layoutSelect" value="column"><span class="seg-face"><svg class="layout-art" viewBox="0 0 96 60" aria-hidden="true"><rect x="8" y="6" width="24" height="5" rx="1.5" fill="#7fa99a"/><rect x="36" y="6" width="24" height="5" rx="1.5" fill="#7fa99a"/><rect x="64" y="6" width="24" height="5" rx="1.5" fill="#7fa99a"/><rect x="8" y="15" width="24" height="14" rx="1.5" fill="#fef08a"/><rect x="8" y="32" width="24" height="18" rx="1.5" fill="#ffffff"/><rect x="36" y="15" width="24" height="20" rx="1.5" fill="#bfdbfe"/><rect x="64" y="15" width="24" height="12" rx="1.5" fill="#fbcfe8"/><rect x="64" y="30" width="24" height="14" rx="1.5" fill="#a7f3d0"/></svg><strong>컬럼</strong><small>섹션별로</small></span></label>
+          </div>
+        <select id="layoutSelect" onchange="updateSettings()" hidden>
+            <option value="canvas"></option><option value="wall"></option><option value="column"></option>
+        </select>
+
+        <h3 class="set-title">새 글이 붙는 자리</h3>
+          <div class="seg" data-pick="postOrderSelect" role="radiogroup" aria-label="새 글이 붙는 자리">
+            <label class="seg-item"><input type="radio" name="pick-postOrderSelect" value="top"><span class="seg-face">맨 위</span></label>
+            <label class="seg-item"><input type="radio" name="pick-postOrderSelect" value="bottom"><span class="seg-face">맨 아래</span></label>
+          </div>
+        <select id="postOrderSelect" onchange="updateSettings()" hidden>
+            <option value="bottom"></option><option value="top"></option>
+        </select>
+    </section>
+
+    <section class="set-group">
+        <h3 class="set-title">배경</h3>
+          <div class="seg seg-swatch" data-pick="bgSelect" role="radiogroup" aria-label="배경">
+            <label class="seg-item"><input type="radio" name="pick-bgSelect" value="#f9fafb"><span class="seg-face"><i style="background:#f9fafb"></i>흰색</span></label>
+            <label class="seg-item"><input type="radio" name="pick-bgSelect" value="#f1f5f9"><span class="seg-face"><i style="background:#f1f5f9"></i>회색</span></label>
+            <label class="seg-item"><input type="radio" name="pick-bgSelect" value="#fdf4ff"><span class="seg-face"><i style="background:#fdf4ff"></i>보라</span></label>
+            <label class="seg-item"><input type="radio" name="pick-bgSelect" value="#f0fdf4"><span class="seg-face"><i style="background:#f0fdf4"></i>연두</span></label>
+            <label class="seg-item"><input type="radio" name="pick-bgSelect" value="#f0f9ff"><span class="seg-face"><i style="background:#f0f9ff"></i>하늘</span></label>
+            <label class="seg-item" data-dark="1"><input type="radio" name="pick-bgSelect" value="#1f5143"><span class="seg-face"><i style="background:#1f5143"></i>칠판</span></label>
+            <label class="seg-item" data-dark="1"><input type="radio" name="pick-bgSelect" value="#111827"><span class="seg-face"><i style="background:#111827"></i>밤</span></label>
+          </div>
+        <select id="bgSelect" onchange="updateSettings()" hidden>
+            <option value="#f9fafb"></option><option value="#f1f5f9"></option><option value="#fdf4ff"></option><option value="#f0fdf4"></option><option value="#f0f9ff"></option><option value="#1f5143"></option><option value="#111827"></option>
+        </select>
+
+        <h3 class="set-title">글꼴</h3>
+          <div class="seg" data-pick="fontSelect" role="radiogroup" aria-label="글꼴">
+            <label class="seg-item" style="font-family:'Pretendard',sans-serif"><input type="radio" name="pick-fontSelect" value="'Pretendard', sans-serif"><span class="seg-face">기본 고딕</span></label>
+            <label class="seg-item" style="font-family:'Gowun Dodum',sans-serif"><input type="radio" name="pick-fontSelect" value="'Gowun Dodum', sans-serif"><span class="seg-face">고운 돋움</span></label>
+          </div>
+        <select id="fontSelect" onchange="updateSettings()" hidden>
+            <option value="'Pretendard', sans-serif"></option><option value="'Gowun Dodum', sans-serif"></option>
+        </select>
+    </section>
+
+    <section class="set-group">
+        <label class="set-switch">
+            <span><strong>이름 숨기기</strong><small>글과 댓글에 모두 ‘익명’으로 보여요</small></span>
+            <span class="toggle-switch"><input type="checkbox" id="anonToggle" onchange="updateSettings()"><span class="slider"></span></span>
+        </label>
+        <label class="set-switch">
+            <span><strong>댓글</strong><small>끄면 이미 쓴 댓글도 가려져요</small></span>
+            <span class="toggle-switch"><input type="checkbox" id="commentToggle" onchange="updateSettings()" checked><span class="slider"></span></span>
+        </label>
+        <h3 class="set-title">반응</h3>
+          <div class="seg" data-pick="reactionSelect" role="radiogroup" aria-label="반응">
+            <label class="seg-item" title="좋아요"><input type="radio" name="pick-reactionSelect" value="like"><span class="seg-face"><span class="emo">❤️</span></span></label>
+            <label class="seg-item" title="최고"><input type="radio" name="pick-reactionSelect" value="thumb"><span class="seg-face"><span class="emo">👍</span></span></label>
+            <label class="seg-item" title="별"><input type="radio" name="pick-reactionSelect" value="star"><span class="seg-face"><span class="emo">⭐</span></span></label>
+            <label class="seg-item"><input type="radio" name="pick-reactionSelect" value="none"><span class="seg-face">없음</span></label>
+          </div>
+        <select id="reactionSelect" onchange="updateSettings()" hidden>
+            <option value="like"></option><option value="thumb"></option><option value="star"></option><option value="none"></option>
+        </select>
+    </section>
+
+    <button class="btn-text-danger" onclick="clearBoard()">이 보드의 글 모두 지우기</button>
   </div>
 </aside>
 
-<div id="toast"></div>
-<script type="module" src="app.js?v=20261223-5"></script>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js?v=20261223-6"></script>
 </body>
 </html>

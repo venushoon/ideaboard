@@ -1,7 +1,6 @@
 /* ─────────────────────────────────────────────
    🌟 1. 전역 안전장치 및 유틸리티 
 ───────────────────────────────────────────── */
-window.getInitials = name => String(name || '?').charAt(0).toUpperCase();
 window.escapeHtml  = str => str ? String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;') : '';
 
 /* 🔒 DB에서 온 주소는 허용된 형식일 때만 화면에 씁니다 (아니면 빈 문자열).
@@ -42,28 +41,29 @@ window.debouncedLayout = (() => {
 })();
 
 /* ── 🌟 2. 커스텀 다이얼로그 (Native Alert/Confirm 완벽 대체) ── */
-window.customDialog = (type, title, message, icon = '💡', defaultValue = '') => {
+// opts.ok: 확인 버튼 이름, opts.danger: 되돌리기 어려운 일이면 빨간 버튼
+window.customDialog = (type, title, message, { ok = '확인', danger = false } = {}) => {
     return new Promise((resolve) => {
         const overlay = document.getElementById('customDialog');
         const titleEl = document.getElementById('cdTitle');
         const msgEl = document.getElementById('cdMessage');
-        const iconEl = document.getElementById('cdIcon');
         const inputEl = document.getElementById('cdInput');
         const cancelBtn = document.getElementById('cdCancelBtn');
         const confirmBtn = document.getElementById('cdConfirmBtn');
 
         titleEl.innerHTML = title;
         msgEl.innerHTML = message;
-        iconEl.innerHTML = icon;
+        confirmBtn.textContent = ok;
+        confirmBtn.classList.toggle('btn-danger', danger);
 
-        inputEl.value = defaultValue;
+        inputEl.value = '';
         inputEl.style.display = type === 'prompt' ? 'block' : 'none';
         cancelBtn.style.display = type === 'alert' ? 'none' : 'block';
 
         overlay.style.display = 'flex';
         setTimeout(() => overlay.classList.add('active'), 10);
 
-        if (type === 'prompt') setTimeout(() => inputEl.focus(), 100);
+        setTimeout(() => (type === 'prompt' ? inputEl : danger ? cancelBtn : confirmBtn).focus(), 100);
 
         const cleanup = () => {
             overlay.classList.remove('active');
@@ -94,11 +94,11 @@ document.querySelectorAll('.color-opt').forEach(opt => {
   opt.addEventListener('click', (e) => {
       document.querySelectorAll('.color-opt').forEach(el => el.classList.remove('active'));
       e.target.classList.add('active');
+      window.paintNote();
   });
 });
 
 window.openModal = id => {
-  if(id==='shareModal') document.getElementById('qrContainer').style.display = 'none';
   const el = document.getElementById(id); el.style.display = 'flex';
   requestAnimationFrame(() => el.classList.add('active'));
 };
@@ -113,11 +113,36 @@ window.openSidebar = () => {
     if (typeof window.isBoardOwner === 'function' && !window.isBoardOwner()) { window.showToast('보드 설정은 방장만 변경할 수 있어요.'); return; }
     document.getElementById('sbOverlay').classList.add('active'); document.getElementById('adminSidebar').classList.add('open');
 };
+// 설정의 그림·색 고르기: 값은 숨겨 둔 <select>가 갖고, 고르면 그 select가 바뀐 것과 똑같이 저장됩니다
+document.querySelectorAll('[data-pick]').forEach(group => {
+    group.addEventListener('change', e => {
+        const select = document.getElementById(group.dataset.pick);
+        select.value = e.target.value;
+        select.dispatchEvent(new Event('change'));
+        window.syncPicks();
+    });
+});
+window.syncPicks = () => {
+    document.querySelectorAll('[data-pick]').forEach(group => {
+        const value = document.getElementById(group.dataset.pick).value;
+        group.querySelectorAll('input').forEach(input => { input.checked = input.value === value; });
+        const hint = document.querySelector(`[data-hint-for="${group.dataset.pick}"]`);
+        if (hint) hint.textContent = group.querySelector('input:checked')?.closest('label').dataset.hint || '';
+    });
+};
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !document.getElementById('adminSidebar').classList.contains('open')) return;
+    if (document.getElementById('customDialog').style.display !== 'flex') window.closeSidebar();
+});
 window.closeSidebar = () => { document.getElementById('sbOverlay').classList.remove('active'); document.getElementById('adminSidebar').classList.remove('open'); };
+// 글쓰기 창의 종이를 고른 색으로 바꿉니다
+window.paintNote = () => {
+    const color = document.querySelector('.color-opt.active')?.dataset.color || '#ffffff';
+    document.getElementById('notePaper').style.backgroundColor = color;
+};
 window.openImageViewer = url => { document.getElementById('imageViewerImg').src = url; window.openModal('imageViewerModal'); };
 
-window.copyLink = () => { navigator.clipboard.writeText(window.location.href).then(() => window.showToast("링크 복사 완료!")); window.closeModal('shareModal'); };
-window.copyShareUrl = () => { navigator.clipboard.writeText(window.location.href).then(() => window.showToast("링크 복사 완료!")); };
+window.copyShareUrl = () => { navigator.clipboard.writeText(window.location.href).then(() => window.showToast('보드 주소를 복사했어요.')); };
 
 /* QR은 외부 서비스 없이 페이지 안에서 직접 생성합니다 (qrcode-generator) */
 window.makeQR = (targetEl, cellSize) => {
@@ -131,6 +156,16 @@ window.makeQR = (targetEl, cellSize) => {
     } catch (e) { console.error(e); return false; }
 };
 
+// 화면에 쓰는 아이콘 (index.html의 <symbol id="i-이름">)
+window.icon = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+// 참여 코드를 첫 화면의 입력 칸과 같은 여섯 장의 종이로 보여 줍니다
+// 코드가 없는 예전 보드에서는 코드 자리와 안내를 숨깁니다
+window.renderCodeTiles = (el, code) => {
+    document.querySelectorAll('.if-code').forEach(part => { part.hidden = !code; });
+    el.replaceChildren(...[...String(code || '')].map(ch => Object.assign(document.createElement('span'), { textContent: ch })));
+};
+
 window.showQR = () => {
     const box = document.getElementById('qrBox');
     const img = document.getElementById('qrImg');
@@ -142,12 +177,13 @@ window.showQR = () => {
         img.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(window.location.href)}`;
         img.style.display = 'block';
     }
-    document.getElementById('qrContainer').style.display = 'block';
 };
 
 window.currentRoomCode = '';
 window.openShareModal = async () => {
     document.getElementById('shareUrlText').textContent = window.location.href;
+    window.showQR();
+    window.renderCodeTiles(document.getElementById('shareRoomCode'), window.currentRoomCode);
     window.openModal('shareModal');
     if (!window.currentRoomCode && currentBoardId) {
         try {
@@ -155,13 +191,13 @@ window.openShareModal = async () => {
             if (snap.exists()) window.currentRoomCode = snap.val();
         } catch (e) { console.error(e); }
     }
-    document.getElementById('shareRoomCode').textContent = window.currentRoomCode || '—';
+    window.renderCodeTiles(document.getElementById('shareRoomCode'), window.currentRoomCode);
 };
 
 window.showQRPresent = () => {
-    document.getElementById('qrPresentTitle').textContent = document.querySelector('.board-title-text')?.textContent || '아이디어 보드';
+    document.getElementById('qrPresentTitle').textContent = document.querySelector('.board-title-text')?.textContent || '아이디어보드';
     document.getElementById('qrPresentUrl').textContent = window.location.href;
-    document.getElementById('qrPresentCode').textContent = window.currentRoomCode || '—';
+    window.renderCodeTiles(document.getElementById('qrPresentCode'), window.currentRoomCode);
     const box = document.getElementById('qrPresentBox');
     if (!window.makeQR(box, 10)) {
         box.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=480x480&data=${encodeURIComponent(window.location.href)}" alt="QR Code" style="width:min(46vh,78vw); display:block;">`;
@@ -206,7 +242,7 @@ const swapPhotosForCapture = (root, heights) => {
 const photoHeights = root => [...root.querySelectorAll('.post-img')].map(img => img.offsetHeight);
 
 window.downloadImage = async () => {
-    window.showToast("고화질 이미지 생성 중...");
+    window.showToast('이미지를 만들고 있어요…');
     try {
         const boardEl = document.getElementById('board');
         const layout = window.currentLayout;
@@ -222,6 +258,8 @@ window.downloadImage = async () => {
                 style.textContent = `
                     #board { overflow: visible !important; flex: none !important; }
                     #board .post-it { animation: none !important; transition: none !important; }
+                    #board .comment-input, #board .column-add-post, #board .add-column-btn-wrap { display: none !important; }
+                    #board .post-it:not(.has-comments) .comments-wrap { display: none !important; }
                     #board:not([data-layout="canvas"]) .comment-list { max-height: none !important; overflow: visible !important; }
                     #board[data-layout="column"] { width: max-content !important; min-width: 100vw; height: auto !important; min-height: 100vh; }
                     #board[data-layout="column"] .column-wrap { height: auto !important; }
@@ -253,7 +291,7 @@ window.downloadImage = async () => {
         link.href = url;
         link.click();
         window.closeModal('shareModal');
-    } catch(e) { console.error(e); window.showToast("이미지 저장 실패"); }
+    } catch(e) { console.error(e); window.showToast('이미지로 저장하지 못했어요. 다시 시도해 주세요.'); }
 };
 
 // 담벼락 배치. 가장 아래 글의 끝 위치를 돌려줍니다
@@ -277,16 +315,16 @@ const PDF_PAGE_W = 720;
 const PDF_PAGE_H = 1018; // 720px 폭에서 A4 비율(297/210)에 맞는 높이
 
 window.downloadPDF = async () => {
-    const tWrap = document.getElementById('pdfTextWrap'); const iWrap = document.getElementById('pdfIconWrap');
-    const origText = tWrap.textContent; tWrap.textContent = '문서 최적화 중…'; iWrap.textContent = '⏳';
+    const tWrap = document.getElementById('pdfTextWrap');
+    const origText = tWrap.textContent; tWrap.textContent = '만드는 중…';
     let pdfContainer = null;
 
     try {
-        window.showToast("보고서를 구성하고 있습니다...");
+        window.showToast('PDF를 만들고 있어요…');
         const boardTitle = document.getElementById('boardTitleText').textContent;
         const posts = Array.from(document.querySelectorAll('.post-it'));
         if(posts.length === 0) { 
-            await window.customDialog('alert', '알림', '내보낼 내용이 없습니다.', '⚠️'); 
+            await window.customDialog('alert', '저장할 글이 없어요', '글을 하나 이상 올린 뒤 다시 눌러 주세요.');
             return; 
         }
 
@@ -308,6 +346,7 @@ window.downloadPDF = async () => {
             const clone = post.cloneNode(true);
             clone.querySelector('.post-btns')?.remove();
             clone.querySelectorAll('.comment-input, .comment-del').forEach(el => el.remove());
+            if (!clone.classList.contains('has-comments')) clone.querySelector('.comments-wrap')?.remove();
             clone.style.cssText = `position:relative; width:100%; margin-bottom:20px; animation:none; border:1px solid #eee; box-shadow:0 1px 3px rgba(0,0,0,0.05); background-color:${post.style.backgroundColor || '#ffffff'};`;
             const comments = clone.querySelector('.comment-list');
             if (comments) comments.style.cssText = 'max-height:none; overflow:visible;';
@@ -341,13 +380,13 @@ window.downloadPDF = async () => {
         }
 
         doc.save(`[보관용]_${boardTitle}_${Date.now()}.pdf`);
-        window.showToast("보고서가 생성되었습니다.");
+        window.showToast('PDF로 저장했어요.');
         window.closeModal('shareModal');
 
     } catch(e) { 
-        console.error(e); window.showToast("PDF 생성 실패"); 
+        console.error(e); window.showToast('PDF로 저장하지 못했어요. 다시 시도해 주세요.');
     } finally { 
-        tWrap.textContent = origText; iWrap.textContent = '📄'; 
+        tWrap.textContent = origText;
         if(pdfContainer && document.body.contains(pdfContainer)) {
             document.body.removeChild(pdfContainer);
         }
@@ -433,7 +472,7 @@ window.applyFilePreview = () => {
         document.getElementById('filePreviewFile').style.display = 'none';
     } else {
         document.getElementById('filePreviewImg').style.display = 'none';
-        document.getElementById('filePreviewFile').textContent = `📁 ${fd.name}`;
+        document.getElementById('filePreviewFile').textContent = fd.name;
         document.getElementById('filePreviewFile').style.display = 'block';
     }
     wrap.style.display = 'block';
@@ -488,7 +527,7 @@ const readAsDataUrl = (file) => new Promise((resolve, reject) => {
 window.processFile = async (file) => {
     if(!file) return;
     const isImage = file.type.startsWith('image/');
-    const fail = (title, msg) => window.customDialog('alert', title, msg, '⚠️');
+    const fail = (title, msg) => window.customDialog('alert', title, msg);
 
     if (isImage && file.size > MAX_PHOTO_BYTES) { await fail('용량 초과', '사진은 30MB 이하만 첨부할 수 있어요.'); return; }
     if (!isImage && file.size > MAX_FILE_BYTES) { await fail('용량 초과', '사진이 아닌 파일은 2MB 이하만 첨부할 수 있어요.'); return; }
@@ -628,7 +667,7 @@ window.signInWithGoogle = () => {
     provider.setCustomParameters({ prompt: 'select_account' });
     signInWithPopup(auth, provider).catch(async error => { 
         console.error(error); 
-        await window.customDialog('alert', '로그인 실패', error.message, '🚨'); 
+        await window.customDialog('alert', '로그인하지 못했어요', window.escapeHtml(error.message));
     });
 };
 
@@ -639,10 +678,10 @@ window.logout = () => {
 window.withdrawAccount = async () => {
     if(!currentUserUid) return;
     
-    const isConfirm = await window.customDialog('confirm', '서비스 탈퇴', '정말 탈퇴하시겠습니까?<br>선생님이 생성하신 모든 보드와 데이터가 영구적으로 파기됩니다.', '🚨');
+    const isConfirm = await window.customDialog('confirm', '서비스 탈퇴', '선생님이 만든 보드와 그 안의 글이 모두 지워져요. 되돌릴 수 없어요.', { ok: '탈퇴하기', danger: true });
     if(!isConfirm) return;
 
-    window.showToast("데이터를 파기하는 중...");
+    window.showToast('보드를 지우고 있어요…');
     try {
         const snap = await get(query(ref(db, 'board_meta'), orderByChild('ownerUid'), equalTo(currentUserUid)));
         const allBoards = snap.val() || {};
@@ -655,27 +694,52 @@ window.withdrawAccount = async () => {
             await remove(ref(db, `board_meta/${boardId}`));
         }
         
-        window.showToast("탈퇴 처리가 완료되었습니다.");
+        window.showToast('탈퇴했어요.');
         setTimeout(() => window.logout(), 1500);
     } catch(e) {
-        window.showToast("오류가 발생했습니다.");
+        window.showToast('지우지 못했어요. 다시 시도해 주세요.');
     }
 };
 
+// 참여 코드 입력: 실제 입력칸은 투명하고, 친 글자를 여섯 장의 종이에 나눠 보여 줍니다
+(() => {
+    const input = document.getElementById('roomCodeInput');
+    const slots = [...document.getElementById('codeSlots').children];
+    const paint = () => {
+        const code = input.value.toUpperCase();
+        const focused = document.activeElement === input;
+        slots.forEach((slot, i) => {
+            slot.textContent = code[i] || '';
+            slot.classList.toggle('filled', !!code[i]);
+            slot.classList.toggle('next', focused && i === Math.min(code.length, slots.length - 1));
+        });
+    };
+    // 커서가 보이지 않으므로 늘 맨 끝에 둡니다
+    ['focus', 'click'].forEach(type => input.addEventListener(type, () => input.setSelectionRange(input.value.length, input.value.length)));
+    ['input', 'focus', 'blur'].forEach(type => input.addEventListener(type, paint));
+    paint();
+})();
+document.fonts?.addEventListener('loadingdone', () => window.debouncedLayout());
+
 window.enterWithCode = async () => {
     const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
-    if(code.length < 4) { await window.customDialog('alert', '알림', '참여 코드를 정확히 입력하세요.', '⚠️'); return; }
+    if(code.length < 4) { await window.customDialog('alert', '참여 코드를 끝까지 적어 주세요', '선생님이 알려 준 영어와 숫자를 모두 넣어 주세요.'); return; }
     try {
         const snap = await get(ref(db, `room_codes/${code}`));
         if(snap.exists()) { window.location.hash = `board=${snap.val()}`; window.location.reload(); } 
-        else { await window.customDialog('alert', '알림', '존재하지 않는 코드입니다.', '❌'); }
-    } catch (e) { window.showToast("오류가 발생했습니다. 다시 시도해주세요."); }
+        else {
+            await window.customDialog('alert', '맞는 보드가 없어요', '참여 코드를 다시 확인해 주세요.');
+            // 여섯 칸이 차 있으면 새 글자가 들어가지 않으므로 비우고 바로 다시 치게 합니다
+            const input = document.getElementById('roomCodeInput');
+            input.value = ''; input.dispatchEvent(new Event('input')); input.focus();
+        }
+    } catch (e) { window.showToast('연결하지 못했어요. 다시 시도해 주세요.'); }
 };
 
 window.openMasterAdmin = async () => {
     window.openModal('adminModal');
     const listEl = document.getElementById('adminBoardList');
-    listEl.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px;">데이터를 불러오는 중...</td></tr>';
+    listEl.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px;">불러오는 중…</td></tr>';
 
     try {
         const snap = await get(ref(db, 'board_meta'));
@@ -689,13 +753,13 @@ window.openMasterAdmin = async () => {
             const title = window.escapeHtml(b.title || '이름 없음');
             const code = window.escapeHtml(b.roomCode || '없음');
             const owner = b.ownerUid ? (window.escapeHtml(String(b.ownerUid).substring(0, 8)) + '...') : '알 수 없음';
-            const isDeleted = b.deletedAt ? '<span style="color:red; font-size:0.8rem;">(휴지통)</span>' : '';
+            const isDeleted = b.deletedAt ? '<span class="admin-owner">(휴지통)</span>' : '';
             
             html += `
                 <tr>
                     <td><a href="#board=${encodeURIComponent(b.id).replace(/'/g, '%27')}" class="admin-board-link"><strong>${title}</strong></a> ${isDeleted}</td>
-                    <td><span style="background:var(--primary-soft); color:var(--primary); padding:4px 8px; border-radius:6px; font-weight:bold;">${code}</span></td>
-                    <td style="color:var(--ink-3); font-family:monospace;">${owner}</td>
+                    <td><span class="admin-code">${code}</span></td>
+                    <td class="admin-owner">${owner}</td>
                     <td><button class="btn-admin-del">강제 삭제</button></td>
                 </tr>
             `;
@@ -706,18 +770,18 @@ window.openMasterAdmin = async () => {
             tr.querySelector('.admin-board-link').onclick = () => { window.closeModal('adminModal'); setTimeout(() => window.location.reload(), 50); };
             tr.querySelector('.btn-admin-del').onclick = () => window.forceDeleteBoard(boards[i].id, boards[i].roomCode);
         });
-    } catch(e) { listEl.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px; color: red;">데이터를 불러오는 데 실패했습니다.</td></tr>'; }
+    } catch(e) { listEl.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px; ">보드 목록을 불러오지 못했어요. 창을 닫고 다시 열어 주세요.</td></tr>'; }
 };
 
 window.forceDeleteBoard = async (boardId, roomCode) => {
-    const isConfirm = await window.customDialog('confirm', '영구 삭제', '이 보드를 서버에서 영구적으로 삭제하시겠습니까?<br>이 작업은 절대 복구할 수 없습니다.', '🚨');
+    const isConfirm = await window.customDialog('confirm', '강제 삭제', '이 보드를 서버에서 지워요. 되돌릴 수 없어요.', { ok: '강제 삭제', danger: true });
     if(isConfirm) {
         try {
             if(roomCode && roomCode !== '없음') await remove(ref(db, `room_codes/${roomCode}`));
             await remove(ref(db, `boards/${boardId}`));
             await remove(ref(db, `board_meta/${boardId}`));
-            window.showToast('강제 삭제 완료'); window.openMasterAdmin();
-        } catch(e) { window.showToast('삭제 중 오류 발생'); }
+            window.showToast('보드를 지웠어요.'); window.openMasterAdmin();
+        } catch(e) { window.showToast('지우지 못했어요. 다시 시도해 주세요.'); }
     }
 };
 
@@ -752,7 +816,7 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById('withdrawBtn').style.display = 'none';
         if (currentBoardId) {
             // 참여 코드로 들어온 게스트 → 최소한의 인증(uid) 확보
-            signInAnonymously(auth).catch(() => window.showToast('접속 중 오류가 발생했습니다.'));
+            signInAnonymously(auth).catch(() => window.showToast('접속하지 못했어요. 새로고침해 주세요.'));
             // 성공하면 이 콜백이 user가 채워진 채로 다시 호출됨
         } else {
             document.getElementById('loginView').style.display = 'flex';
@@ -771,15 +835,15 @@ function initLobbyApp() {
     let myBoardIds = [];
 
     window.openStorageManager = () => {
-        document.getElementById('storageText').innerHTML = "용량을 계산해볼까요?";
-        document.getElementById('calcBtn').style.display = 'inline-block';
+        document.getElementById('storageText').innerHTML = '첨부파일이 얼마나 쌓였는지 확인해 보세요.';
+        document.getElementById('calcBtn').style.display = 'flex';
         document.getElementById('cleanBtn').style.display = 'none';
         window.openModal('storageModal');
     };
 
     window.calculateStorage = async () => {
         const btn = document.getElementById('calcBtn'); const txt = document.getElementById('storageText');
-        btn.textContent = "계산 중..."; btn.disabled = true;
+        btn.textContent = '확인하는 중…'; btn.disabled = true;
 
         try {
             let totalBytes = 0; let fileCount = 0;
@@ -794,17 +858,17 @@ function initLobbyApp() {
             }
 
             const mb = (totalBytes / (1024 * 1024)).toFixed(2);
-            txt.innerHTML = `첨부파일 <b style="color:var(--accent)">${fileCount}</b>개<br>추정 사용량: <b style="color:var(--accent)">${mb} MB</b> / 1024 MB`;
+            txt.innerHTML = `첨부파일 <b>${fileCount}개</b>가 <b>${mb}MB</b>를 쓰고 있어요.`;
             btn.style.display = 'none';
-            if(fileCount > 0) document.getElementById('cleanBtn').style.display = 'block';
-        } catch(e) { txt.textContent = "오류가 발생했습니다."; } 
-        finally { btn.disabled = false; btn.textContent = "현재 첨부파일 사용량 계산하기"; }
+            if(fileCount > 0) document.getElementById('cleanBtn').style.display = 'flex';
+        } catch(e) { txt.textContent = '확인하지 못했어요. 다시 시도해 주세요.'; }
+        finally { btn.disabled = false; btn.textContent = '사용량 확인하기'; }
     };
 
     window.cleanUpFiles = async () => {
-        const isConfirm = await window.customDialog('confirm', '용량 정리', '모든 보드의 첨부파일을 삭제하시겠습니까?<br>(텍스트와 댓글은 안전하게 유지됩니다)', '🧹');
+        const isConfirm = await window.customDialog('confirm', '첨부파일 지우기', '모든 보드의 사진과 첨부파일을 지워요. 되돌릴 수 없어요. 글과 댓글은 그대로 남아요.', { ok: '지우기', danger: true });
         if(!isConfirm) return;
-        window.showToast("정리 중...");
+        window.showToast('첨부파일을 지우고 있어요…');
         try {
             const updates = {};
             for (const boardId of myBoardIds) {
@@ -815,27 +879,27 @@ function initLobbyApp() {
                     });
                 }
             }
-            if(Object.keys(updates).length > 0) { await update(ref(db), updates); window.showToast("정리 완료!"); window.closeModal('storageModal'); } 
-            else { await window.customDialog('alert', '알림', '삭제할 첨부파일이 없습니다.', '✅'); }
-        } catch(e) { window.showToast("오류 발생"); }
+            if(Object.keys(updates).length > 0) { await update(ref(db), updates); window.showToast('첨부파일을 지웠어요.'); window.closeModal('storageModal'); }
+            else { await window.customDialog('alert', '지울 첨부파일이 없어요', ''); }
+        } catch(e) { window.showToast('지우지 못했어요. 다시 시도해 주세요.'); }
     };
 
     window.deleteBoard = async (boardId, e) => {
         e.stopPropagation();
-        const isConfirm = await window.customDialog('confirm', '휴지통 이동', '이 보드를 휴지통으로 이동할까요?<br><span style="font-size:0.85rem;color:#888;">(15일 후 완전히 삭제됩니다)</span>', '🗑️');
+        const isConfirm = await window.customDialog('confirm', '휴지통으로 옮길까요?', '15일 동안은 되살릴 수 있고, 그 뒤에는 완전히 지워져요.', { ok: '옮기기' });
         if (isConfirm) {
-            update(ref(db, `board_meta/${boardId}`), { deletedAt: Date.now() }); window.showToast('휴지통으로 이동됨');
+            update(ref(db, `board_meta/${boardId}`), { deletedAt: Date.now() }); window.showToast('휴지통으로 옮겼어요.');
         }
     };
 
     window.restoreBoard = async (boardId, e) => {
         e.stopPropagation();
-        update(ref(db, `board_meta/${boardId}`), { deletedAt: null }); window.showToast('복구됨');
+        update(ref(db, `board_meta/${boardId}`), { deletedAt: null }); window.showToast('보드를 되살렸어요.');
     };
 
     window.hardDeleteBoard = async (boardId, e) => {
         e.stopPropagation();
-        const isConfirm = await window.customDialog('confirm', '영구 삭제', '영구 삭제하시겠습니까?<br>이 작업은 되돌릴 수 없습니다.', '🚨');
+        const isConfirm = await window.customDialog('confirm', '완전히 지울까요?', '보드와 그 안의 글이 모두 지워져요. 되돌릴 수 없어요.', { ok: '완전히 지우기', danger: true });
         if (isConfirm) {
             try {
                 const metaSnap = await get(ref(db, `board_meta/${boardId}`));
@@ -845,9 +909,9 @@ function initLobbyApp() {
                 await remove(ref(db, `boards/${boardId}`));
                 await remove(ref(db, `board_meta/${boardId}`));
                 
-                window.showToast('영구 삭제됨');
+                window.showToast('완전히 지웠어요.');
             } catch (err) {
-                window.showToast('삭제 중 오류 발생');
+                window.showToast('지우지 못했어요. 다시 시도해 주세요.');
             }
         }
     };
@@ -876,8 +940,8 @@ function initLobbyApp() {
               hasTrash = true;
               const card = document.createElement('div'); card.className = 'board-card trash-card';
               card.innerHTML = `
-                <div style="padding: 16px;"><h3 class="board-name">🗑️ ${window.escapeHtml(b.title || b.id)}</h3><p class="board-date">삭제일: ${new Date(b.deletedAt).toLocaleDateString()}</p></div>
-                <div class="trash-actions"><button class="btn-restore">복구</button><button class="btn-hard-del">영구삭제</button></div>
+                <div class="board-info"><h3 class="board-name">${window.escapeHtml(b.title || b.id)}</h3><p class="board-date">옮긴 날 ${new Date(b.deletedAt).toLocaleDateString()}</p></div>
+                <div class="trash-actions"><button class="btn-restore">되살리기</button><button class="btn-hard-del">완전히 지우기</button></div>
               `;
               card.querySelector('.btn-restore').onclick = e => window.restoreBoard(b.id, e);
               card.querySelector('.btn-hard-del').onclick = e => window.hardDeleteBoard(b.id, e);
@@ -885,20 +949,25 @@ function initLobbyApp() {
           } else {
               const card = document.createElement('div'); card.className = 'board-card';
               const thumbUrl = window.safeImageUrl(b.thumb);
-              const thumb = thumbUrl ? `<img src="${thumbUrl}" class="board-thumb" alt="">` : `<div class="board-thumb-empty">📝</div>`;
-              const date = b.updatedAt ? new Date(b.updatedAt).toLocaleString('ko-KR', { dateStyle:'short', timeStyle:'short' }) : '–';
+              const thumb = thumbUrl ? `<img src="${thumbUrl}" class="board-thumb" alt="">` : `<div class="board-thumb-empty"></div>`;
+              const date = b.updatedAt ? `${new Date(b.updatedAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })}에 씀` : '';
               card.innerHTML = `
                 ${thumb}
-                <button class="board-delete-btn" title="휴지통으로 이동">🗑️</button>
-                <button class="board-copy-btn" title="섹션과 설정을 복사해 새 보드 만들기">📑 복제</button>
-                <div class="board-info"><h3 class="board-name">${window.escapeHtml(b.title || b.id)}</h3><p class="board-date">최근 활동: ${date}</p></div>
+                <div class="board-info"><h3 class="board-name">${window.escapeHtml(b.title || b.id)}</h3><p class="board-date">${date}</p></div>
+                <div class="board-actions">
+                  <button class="board-copy-btn" title="섹션과 설정을 복사해 새 보드 만들기">${window.icon('copy')}복제</button>
+                  <button class="board-delete-btn" title="휴지통으로 옮기기" aria-label="휴지통으로 옮기기">${window.icon('trash')}</button>
+                </div>
               `;
               card.querySelector('.board-copy-btn').onclick = e => { e.stopPropagation(); window.openCopyBoard(b.id, b.title || ''); };
               card.querySelector('.board-delete-btn').onclick = e => window.deleteBoard(b.id, e);
+              card.tabIndex = 0; card.setAttribute('role', 'link');
+              card.onkeydown = e => { if (e.key === 'Enter' && e.target === card) card.click(); };
               card.onclick = () => { window.location.hash = `board=${b.id}`; window.location.reload(); };
               grid.appendChild(card);
           }
         });
+        if (!grid.children.length) grid.innerHTML = '<p class="board-empty">아직 보드가 없어요.<br>[새 보드 만들기]를 눌러 첫 보드를 열어 보세요.</p>';
         trashSection.style.display = hasTrash ? 'block' : 'none';
     });
 
@@ -929,7 +998,7 @@ function initLobbyApp() {
     }
 
     window.createBoardFromLobby = async () => {
-        const name = await window.customDialog('prompt', '새 보드 생성', '새 보드의 이름을 지정해 주세요.', '✨');
+        const name = await window.customDialog('prompt', '새 보드 만들기', '보드 이름을 적어 주세요.', { ok: '만들기' });
         if (!name || !name.trim()) return;
         try {
             const newBoardId = await makeBoard(name.trim());
@@ -1000,8 +1069,8 @@ function initLobbyApp() {
 }
 
 // ── 보드 열기: 있는 보드인지, 휴지통에 있지 않은지 먼저 확인 ──
-async function leaveBoard(title, message, icon) {
-    await window.customDialog('alert', title, message, icon);
+async function leaveBoard(title, message) {
+    await window.customDialog('alert', title, message);
     window.location.href = window.location.href.split('?')[0].split('#')[0];
 }
 
@@ -1015,18 +1084,18 @@ async function openBoard(user) {
         meta = (await readOnce(ref(db, `board_meta/${currentBoardId}`))).val();
         // 예전 보드는 board_meta가 없을 수 있으므로 내용까지 없을 때만 없는 보드로 봅니다
         if (!meta && !(await readOnce(query(ref(db, `boards/${currentBoardId}`), limitToFirst(1)))).exists()) {
-            await leaveBoard('보드를 찾을 수 없어요', '주소가 잘못되었거나 삭제된 보드예요.', '🔍');
+            await leaveBoard('보드를 찾을 수 없어요', '주소가 잘못되었거나 삭제된 보드예요.');
             return;
         }
     } catch (e) {
         console.error(e);
-        await window.customDialog('alert', '보드를 열지 못했어요', '인터넷 연결을 확인하고 [확인]을 누르면 다시 시도해요.', '⚠️');
+        await window.customDialog('alert', '보드를 열지 못했어요', '인터넷 연결을 확인하고 [확인]을 누르면 다시 시도해요.');
         window.location.reload();
         return;
     } finally { clearTimeout(slowNotice); }
     const canOpenTrash = meta?.ownerUid === user.uid || user.email === MASTER_ADMIN_EMAIL;
     if (meta?.deletedAt && !canOpenTrash) {
-        await leaveBoard('닫힌 보드예요', '선생님이 이 보드를 휴지통으로 옮겼어요.', '🗑️');
+        await leaveBoard('닫힌 보드예요', '선생님이 이 보드를 휴지통으로 옮겼어요.');
         return;
     }
     initBoardApp(meta, canOpenTrash);
@@ -1121,7 +1190,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
       onValue(ref(db, `board_meta/${currentBoardId}/deletedAt`), snap => {
           if (!snap.exists() || leaving) return;
           leaving = true;
-          leaveBoard('닫힌 보드예요', '선생님이 이 보드를 휴지통으로 옮겼어요.', '🗑️');
+          leaveBoard('닫힌 보드예요', '선생님이 이 보드를 휴지통으로 옮겼어요.');
       });
   }
 
@@ -1133,7 +1202,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
   // 참여 권한. 화면 표시용이며 실제 차단은 database.rules.json이 합니다.
   const canWrite   = () => isBoardOwner() || boardAccess === 'write';
   const canComment = () => isBoardOwner() || boardAccess !== 'read';
-  const ACCESS_LABEL = { comment: ['💬', '댓글·반응만 가능'], read: ['🔒', '읽기 전용'] };
+  const ACCESS_LABEL = { comment: ['comment', '댓글·반응만 가능'], read: ['eye', '읽기 전용'] };
 
   function applyAccess(next) {
       if (next === boardAccess) return;
@@ -1146,7 +1215,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
       const chip = document.getElementById('accessChip');
       chip.style.display = label ? '' : 'none';
       chip.title = label ? label[1] : '';
-      chip.querySelector('.access-icon').textContent = label ? label[0] : '';
+      chip.querySelector('.access-icon').innerHTML = label ? window.icon(label[0]) : '';
       chip.querySelector('.access-text').textContent = label ? label[1] : '';
 
       Object.keys(localPosts).forEach(id => {
@@ -1157,8 +1226,8 @@ function initBoardApp(boardMeta, canOpenTrash) {
       renderColumns();
 
       if (isBoardOwner()) return;
-      if (label) window.showToast(`${label[0]} 지금은 ${label[1]}${next === 'read' ? '이에요.' : '해요.'}`);
-      else if (!first) window.showToast('✏️ 이제 글을 쓸 수 있어요.');
+      if (label) window.showToast(`지금은 ${label[1]}${next === 'read' ? '이에요.' : '해요.'}`);
+      else if (!first) window.showToast('이제 글을 쓸 수 있어요.');
   }
 
   // 게시물 관리 권한: 작성자 본인 또는 방장. authorUid가 없는 예전 게시물은 방장만.
@@ -1168,14 +1237,17 @@ function initBoardApp(boardMeta, canOpenTrash) {
   }
 
   document.getElementById('displayRoomCode').textContent = currentBoardMeta.roomCode || '—';
-  // 방장이 아니면 설정(⚙️) 진입점 숨기기
+  // 방장이 아니면 설정 진입점 숨기기
+  document.querySelector('.board-header-info').classList.toggle('can-edit', isBoardOwner());
   if (!isBoardOwner()) {
       document.querySelectorAll('.nav-icon-btn').forEach(btn => btn.style.display = 'none');
   }
 
+  const DARK_BACKGROUNDS = ['#111827', '#1f5143'];
+
   onValue(settingsRef, snap => {
     const s = snap.val() || {};
-    const bTitle = s.title || currentBoardMeta.title || `🤝 아이디어 보드`;
+    const bTitle = s.title || currentBoardMeta.title || '아이디어보드';
     document.getElementById('boardTitleText').textContent = bTitle;
     
     if(document.activeElement.id !== 'sbTitleInput') document.getElementById('sbTitleInput').value = bTitle;
@@ -1208,8 +1280,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
     const bg = s.bgColor || '#f9fafb';
     document.body.style.backgroundColor = bg;
     document.getElementById('bgSelect').value = bg;
-    if(bg === '#111827') { document.body.style.color = 'white'; document.querySelector('.board-title-text').style.color='white'; document.querySelectorAll('.board-desc-text').forEach(el => el.style.color='#9ca3af');} 
-    else { document.body.style.color = ''; document.querySelector('.board-title-text').style.color=''; document.querySelectorAll('.board-desc-text').forEach(el => el.style.color='');}
+    document.body.classList.toggle('is-dark', DARK_BACKGROUNDS.includes(bg));
 
     const access = ACCESS_LABEL[s.access] ? s.access : 'write';
     document.getElementById('accessSelect').value = access;
@@ -1224,12 +1295,14 @@ function initBoardApp(boardMeta, canOpenTrash) {
 
     document.querySelectorAll('.post-it').forEach(el => { el.draggable = window.currentLayout !== 'canvas' && canWrite(); });
     updateAllReactionsIcon();
+    window.syncPicks();
 
     if(layoutChanged) {
         // 앞 형식에서 쓰던 스크롤 영역 표시를 지우고 글을 새 형식 자리로 바로 옮깁니다
         document.getElementById('masonry-spacer')?.remove(); document.getElementById('canvas-spacer')?.remove();
-        renderColumns(); window.renderPostsOrder(); window.debouncedLayout();
+        renderColumns(); window.renderPostsOrder();
     }
+    window.debouncedLayout(); // 댓글·반응·글꼴·권한이 바뀌면 글 높이도 달라집니다
     refreshSlide();
   });
 
@@ -1291,12 +1364,11 @@ function initBoardApp(boardMeta, canOpenTrash) {
     el.innerHTML = `
       <div class="post-top">
         <div class="post-author-row">
-          <div class="author-avatar"></div>
           <span class="post-author"></span>
         </div>
-        <div class="post-btns">
-          <button class="post-btn edit" title="수정">✏️</button>
-          <button class="post-btn del"  title="삭제">✕</button>
+        <div class="post-btns" data-html2canvas-ignore>
+          <button class="post-btn edit" title="수정" aria-label="수정">${window.icon('pencil')}</button>
+          <button class="post-btn del" title="삭제" aria-label="삭제">${window.icon('x')}</button>
         </div>
       </div>
       <div class="post-body-content"></div>
@@ -1314,7 +1386,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
     el.querySelector('.del').onclick = async e => {
         e.stopPropagation();
         if (!canManagePost(allPostsData[id])) { window.showToast('본인 글만 삭제할 수 있어요.'); return; }
-        const isConfirm = await window.customDialog('confirm', '포스트잇 삭제', '이 포스트잇을 삭제할까요?', '🗑️');
+        const isConfirm = await window.customDialog('confirm', '포스트잇을 지울까요?', '되돌릴 수 없어요.', { ok: '지우기', danger: true });
         if(isConfirm) remove(ref(db, `boards/${currentBoardId}/posts/${id}`));
     };
     el.querySelector('.edit').onclick = e => {
@@ -1362,12 +1434,12 @@ function initBoardApp(boardMeta, canOpenTrash) {
     const imgUrl  = p.fileData && p.fileData.isImage  ? window.safeImageUrl(p.fileData.url) : '';
     const fileUrl = p.fileData && !p.fileData.isImage ? window.safeFileUrl(p.fileData.url)  : '';
     if (imgUrl) html += `<img src="${imgUrl}" class="post-img" alt="첨부이미지">`;
-    if (fileUrl) html += `<a href="${fileUrl}" download="${window.escapeHtml(p.fileData.name)}" class="post-file">📁 ${window.escapeHtml(p.fileData.name)}</a>`;
+    if (fileUrl) html += `<a href="${fileUrl}" download="${window.escapeHtml(p.fileData.name)}" class="post-file">${window.escapeHtml(p.fileData.name)}</a>`;
 
     const linkUrl = typeof p.linkUrl === 'string' && /^https?:\/\//i.test(p.linkUrl) ? p.linkUrl : '';
     const ytId = linkUrl ? window.getYoutubeId(linkUrl) : null;
     if (ytId) html += `<div class="yt-thumb-wrap"><img src="https://img.youtube.com/vi/${ytId}/hqdefault.jpg" class="yt-thumb"><div class="yt-play-icon">▶</div></div>`;
-    else if (linkUrl) html += `<a href="${window.escapeHtml(linkUrl)}" target="_blank" rel="noopener" class="post-link">🔗 참고 링크</a>`;
+    else if (linkUrl) html += `<a href="${window.escapeHtml(linkUrl)}" target="_blank" rel="noopener" class="post-link">링크 열기</a>`;
 
     html += `<div class="post-text">${window.escapeHtml(p.content || '')}</div>`;
     const bodyEl = el.querySelector('.post-body-content');
@@ -1416,7 +1488,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
     let addWrap = document.getElementById('addColBtnWrap');
     if (!addWrap) {
       addWrap = document.createElement('div'); addWrap.id = 'addColBtnWrap'; addWrap.className = 'add-column-btn-wrap';
-      addWrap.innerHTML = `<button class="add-col-btn" onclick="window.addColumn()">＋ 섹션 추가</button>`;
+      addWrap.innerHTML = `<button class="add-col-btn" onclick="window.addColumn()">${window.icon('plus')}섹션 추가</button>`;
       board.appendChild(addWrap);
     }
 
@@ -1436,9 +1508,9 @@ function initBoardApp(boardMeta, canOpenTrash) {
       wrap.innerHTML = `
         <div class="column-head">
           <input class="column-title-input" value="${window.escapeHtml(data.title||'')}" placeholder="섹션 이름" ${canManageCol ? '' : 'disabled'}>
-          <button class="column-del-btn" title="섹션 삭제" ${canManageCol ? '' : 'style="display:none;"'}>✕</button>
+          <button class="column-del-btn" data-html2canvas-ignore title="섹션 삭제" aria-label="섹션 삭제" ${canManageCol ? '' : 'style="display:none;"'}>${window.icon('x')}</button>
         </div>
-        <button class="column-add-post">＋ 포스트잇 추가</button>
+        <button class="column-add-post">${window.icon('plus')}포스트잇 추가</button>
         <div class="column-body" id="colbody-${window.escapeHtml(cid)}"></div>`;
       wrap.querySelector('.column-title-input').onchange = e => window.renameColumn(cid, e.target.value);
       wrap.querySelector('.column-del-btn').onclick = () => window.deleteColumn(cid);
@@ -1541,7 +1613,6 @@ function initBoardApp(boardMeta, canOpenTrash) {
 
   function renderAuthor (el, p) {
     el.querySelector('.post-author').textContent   = isAnonMode ? '익명' : String(p.author || '?');
-    el.querySelector('.author-avatar').textContent = isAnonMode ? '?' : window.getInitials(p.author);
   }
 
   function renderComments (el, id, p) {
@@ -1551,11 +1622,12 @@ function initBoardApp(boardMeta, canOpenTrash) {
       Object.entries(p.comments).sort((a,b) => (a[1].timestamp || 0) - (b[1].timestamp || 0)).forEach(([cid, c]) => {
         const name = isAnonMode ? '익명' : window.escapeHtml(c.author || '?');
         const canDelComment = isBoardOwner() || (canComment() && !!c.authorUid && c.authorUid === currentUserUid);
-        const delBtn = canDelComment ? `<button class="comment-del" title="댓글 삭제" data-cid="${window.escapeHtml(cid)}">✕</button>` : '';
+        const delBtn = canDelComment ? `<button class="comment-del" data-html2canvas-ignore title="댓글 삭제" aria-label="댓글 삭제" data-cid="${window.escapeHtml(cid)}">✕</button>` : '';
         cHtml += `<div class="comment-item"><span class="c-author">${name}</span><span class="c-text">${window.escapeHtml(c.text)}</span>${delBtn}</div>`;
       });
     }
     list.innerHTML = cHtml;
+    el.classList.toggle('has-comments', !!cHtml);
     list.querySelectorAll('.comment-del').forEach(btn => { btn.onclick = () => window.deleteComment(id, btn.dataset.cid); });
     list.scrollTop = list.scrollHeight;
   }
@@ -1611,8 +1683,8 @@ function initBoardApp(boardMeta, canOpenTrash) {
       if (p.content || linkUrl || fileUrl) {
           const body = add(slideMain, 'div', 'slide-body');
           if (p.content) add(body, 'div', 'slide-text', { textContent: String(p.content) });
-          if (linkUrl) add(body, 'a', 'slide-link', { href: linkUrl, target: '_blank', rel: 'noopener', textContent: ytId ? '🔗 유튜브에서 보기' : '🔗 참고 링크' });
-          if (fileUrl) add(body, 'a', 'slide-link', { href: fileUrl, download: String(file.name || '첨부파일'), textContent: `📁 ${file.name || '첨부파일'}` });
+          if (linkUrl) add(body, 'a', 'slide-link', { href: linkUrl, target: '_blank', rel: 'noopener', textContent: ytId ? '유튜브에서 보기' : '링크 열기' });
+          if (fileUrl) add(body, 'a', 'slide-link', { href: fileUrl, download: String(file.name || '첨부파일'), textContent: `${file.name || '첨부파일'}` });
       }
       slideMain.classList.toggle('has-both', slideMain.children.length === 2);
       fitSlideText();
@@ -1734,17 +1806,17 @@ function initBoardApp(boardMeta, canOpenTrash) {
   slideEl.addEventListener('pointercancel', () => { swipe = null; });
 
   window.updateSettings = () => {
+      // 목록에 없는 예전 값이면 select가 비므로, 빈 값으로 덮어쓰지 않게 뺍니다
+      const picked = Object.entries({
+          access: 'accessSelect', layout: 'layoutSelect', postOrder: 'postOrderSelect',
+          reactionType: 'reactionSelect', bgColor: 'bgSelect', font: 'fontSelect'
+      }).map(([key, id]) => [key, document.getElementById(id).value]).filter(([, value]) => value);
       update(settingsRef, {
+          ...Object.fromEntries(picked),
           title: document.getElementById('sbTitleInput').value,
           description: document.getElementById('sbDescInput').value,
           isAnonymous: document.getElementById('anonToggle').checked,
-          commentsEnabled: document.getElementById('commentToggle').checked,
-          access: document.getElementById('accessSelect').value,
-          layout: document.getElementById('layoutSelect').value,
-          postOrder: document.getElementById('postOrderSelect').value,
-          reactionType: document.getElementById('reactionSelect').value,
-          bgColor: document.getElementById('bgSelect').value,
-          font: document.getElementById('fontSelect').value
+          commentsEnabled: document.getElementById('commentToggle').checked
       });
   }
 
@@ -1752,7 +1824,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
   window.openWriteModal = async (colId = null) => {
     if (!canWrite()) { window.showToast('지금은 글을 쓸 수 없어요.'); return; }
     if (!myName) {
-        myName = await window.customDialog('prompt', '반가워요!', '보드에서 사용할 이름을 입력해 주세요.', '👋');
+        myName = await window.customDialog('prompt', '이름을 알려 주세요', '글과 댓글에 이 이름이 함께 보여요.');
         if(myName && myName.trim()) {
             myName = myName.trim().slice(0, 12);
             try { localStorage.setItem('learner_name', myName); } catch(e) {}
@@ -1770,6 +1842,8 @@ function initBoardApp(boardMeta, canOpenTrash) {
     window.applyFilePreview();
     document.getElementById('writeModalTitle').textContent = '어떤 아이디어를 나눌까요?';
     document.querySelectorAll('.color-opt').forEach(d => d.classList.toggle('active', d.dataset.color === (window.writeDraft.color || '#ffffff')));
+    document.getElementById('submitPostBtn').textContent = '게시하기';
+    window.paintNote();
     window.updateCharCount(); window.refreshSubmitState();
     window.openModal('writeModal');
     setTimeout(() => document.getElementById('postInput').focus(), 80);
@@ -1784,8 +1858,10 @@ function initBoardApp(boardMeta, canOpenTrash) {
     window.currentFileData = p.fileData || null;
     window.applyFilePreview();
     document.getElementById('linkUrlInput').value = p.linkUrl  || '';
-    document.getElementById('writeModalTitle').textContent = '게시물 수정';
+    document.getElementById('writeModalTitle').textContent = '글 고치기';
     document.querySelectorAll('.color-opt').forEach(d => { d.classList.toggle('active', d.dataset.color === p.color); });
+    document.getElementById('submitPostBtn').textContent = '저장하기';
+    window.paintNote();
     window.updateCharCount(); window.refreshSubmitState();
     window.openModal('writeModal');
   };
@@ -1795,7 +1871,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
     if (!canWrite()) { window.showToast('선생님이 글쓰기를 잠갔어요. 쓰던 글은 이 창에 남아 있어요.'); return; }
     if (window.attachBusy) { window.showToast('첨부를 준비하고 있어요. 잠시만 기다려 주세요.'); return; }
     if (!myName) {
-        myName = await window.customDialog('prompt', '반가워요!', '보드에서 사용할 이름을 입력해 주세요.', '👋');
+        myName = await window.customDialog('prompt', '이름을 알려 주세요', '글과 댓글에 이 이름이 함께 보여요.');
         if(myName && myName.trim()) {
             myName = myName.trim().slice(0, 12);
             try { localStorage.setItem('learner_name', myName); } catch(e) {}
@@ -1818,7 +1894,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
     const origBtnText = submitBtn ? submitBtn.textContent : '';
 
     isSubmitting = true;
-    if (submitBtn) { submitBtn.dataset.busy = '1'; submitBtn.disabled = true; submitBtn.textContent = '게시 중…'; }
+    if (submitBtn) { submitBtn.dataset.busy = '1'; submitBtn.disabled = true; submitBtn.textContent = currentEditId ? '저장 중…' : '게시 중…'; }
 
     try {
       if (currentEditId) {
@@ -1866,7 +1942,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
 
   window.deletePost = async id => {
       if (!canManagePost(allPostsData[id])) { window.showToast('본인 글만 삭제할 수 있어요.'); return; }
-      const isConfirm = await window.customDialog('confirm', '포스트잇 삭제', '이 포스트잇을 삭제할까요?', '🗑️');
+      const isConfirm = await window.customDialog('confirm', '포스트잇을 지울까요?', '되돌릴 수 없어요.', { ok: '지우기', danger: true });
       if(isConfirm) remove(ref(db, `boards/${currentBoardId}/posts/${id}`));
   };
   
@@ -1922,24 +1998,34 @@ function initBoardApp(boardMeta, canOpenTrash) {
 
   window.addColumn = async () => {
       if (!canWrite()) { window.showToast('지금은 글을 쓸 수 없어요.'); return; }
-      const t = await window.customDialog('prompt', '섹션 추가', '새 섹션의 이름을 입력하세요.', '🏛️');
+      const t = await window.customDialog('prompt', '섹션 추가', '섹션 이름을 적어 주세요.', { ok: '추가하기' });
       if (t && t.trim()) push(columnsRef, { title: t.trim(), order: Date.now(), createdBy: currentUserUid });
   };
   window.renameColumn = (cid, v) => update(ref(db, `boards/${currentBoardId}/columns/${cid}`), { title: v });
   window.deleteColumn = async cid => { 
-      const isConfirm = await window.customDialog('confirm', '섹션 삭제', '이 섹션을 삭제할까요?<br><span style="font-size:0.85rem;color:#888;">(안에 있는 게시물은 첫 번째 섹션으로 옮겨집니다)</span>', '🗑️');
+      const isConfirm = await window.customDialog('confirm', '섹션을 지울까요?', '안에 있는 글은 첫 번째 섹션으로 옮겨져요.', { ok: '지우기', danger: true });
       if (isConfirm) remove(ref(db, `boards/${currentBoardId}/columns/${cid}`)); 
   };
   window.clearBoard = async () => { 
-      const isConfirm = await window.customDialog('confirm', '전체 삭제', '모든 게시물을 삭제합니다. 계속할까요?', '🚨');
-      if (isConfirm) { remove(boardRef); window.closeSidebar(); window.showToast('삭제 완료'); } 
+      const isConfirm = await window.customDialog('confirm', '글을 모두 지울까요?', '이 보드의 글과 댓글이 전부 지워져요. 되돌릴 수 없어요.', { ok: '모두 지우기', danger: true });
+      if (isConfirm) { remove(boardRef); window.closeSidebar(); window.showToast('글을 모두 지웠어요.'); }
   };
   
   window.exitToLobby = async () => {
-    const btn = document.querySelector('.nav-back'); btn.textContent = '⏳';
+    const btn = document.querySelector('.nav-back'); btn.disabled = true; btn.querySelector('span').textContent = '나가는 중';
     try {
       if (window.location.protocol !== 'file:') {
-          const canvasPromise = html2canvas(document.getElementById('board'), { scale: 0.3, useCORS: true, backgroundColor: document.body.style.backgroundColor || '#f9fafb' });
+          const boardEl = document.getElementById('board');
+          const canvasPromise = html2canvas(boardEl, {
+              scale: 0.3, useCORS: true, backgroundColor: document.body.style.backgroundColor || '#f9fafb',
+              y: 100, height: Math.max(200, boardEl.clientHeight - 100), // 제목이 놓이는 빈 윗부분은 뺍니다
+              onclone: doc => {
+                  // 복사본에서 등장 효과가 다시 재생되어 글이 흐리게 찍히는 것을 막습니다
+                  const style = doc.createElement('style');
+                  style.textContent = '#board .post-it { animation: none !important; } #board .column-add-post, #board .add-column-btn-wrap, #board .comment-input, #board .post-it:not(.has-comments) .comments-wrap { display: none !important; }';
+                  doc.head.appendChild(style);
+              }
+          });
           const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500));
           const canvas = await Promise.race([canvasPromise, timeoutPromise]);
           await update(metaRef, { thumb: canvas.toDataURL('image/jpeg', 0.5), updatedAt: Date.now() });
