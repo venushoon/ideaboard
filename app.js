@@ -1,8 +1,19 @@
 /* ─────────────────────────────────────────────
    🌟 1. 전역 안전장치 및 유틸리티 
 ───────────────────────────────────────────── */
-window.getInitials = name => (name || '?').charAt(0).toUpperCase();
+window.getInitials = name => String(name || '?').charAt(0).toUpperCase();
 window.escapeHtml  = str => str ? String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;') : '';
+
+/* 🔒 DB에서 온 주소는 허용된 형식일 때만 화면에 씁니다 (아니면 빈 문자열).
+   DB에서 온 값은 onclick="…" 같은 인라인 핸들러에 넣지 마세요. escapeHtml로도 막을 수 없습니다. */
+window.safeImageUrl = u => {
+    if (typeof u !== 'string') return '';
+    return (/^data:image\/[\w.+-]+;base64,[A-Za-z0-9+\/=]+$/.test(u) || /^https:\/\/[^\s"'<>`]+$/i.test(u)) ? u : '';
+};
+window.safeFileUrl = u => {
+    if (typeof u !== 'string') return '';
+    return (/^data:[\w.+\-\/;=]*;base64,[A-Za-z0-9+\/=]*$/.test(u) || /^https:\/\/[^\s"'<>`]+$/i.test(u)) ? u : '';
+};
 window.applyMasonry = () => {}; 
 window.updateCanvasSize = () => {}; 
 window.renderPostsOrder = () => {}; 
@@ -335,41 +346,77 @@ window.applyFilePreview = () => {
     wrap.style.display = 'block';
 };
 
+const MAX_FILE_BYTES  = 2 * 1024 * 1024;   // 일반 파일 (저장되는 크기 기준)
+const MAX_PHOTO_BYTES = 30 * 1024 * 1024;  // 사진 원본 (압축 전)
+
+// 첨부를 준비하는 동안에는 게시를 막고, 그 사이 창을 새로 열거나 첨부를 지우면 늦게 끝난 결과는 버립니다.
+window.attachBusy = false;
+let attachSeq = 0;
+window.cancelPendingAttachment = () => { attachSeq++; window.attachBusy = false; };
+
+window.setAttachment = (data) => {
+    window.currentFileData = data;
+    if (window.writeMode !== 'edit') window.writeDraft.fileData = data;
+    window.applyFilePreview();
+    window.refreshSubmitState && window.refreshSubmitState();
+};
+
+// 사진을 가로 800px 이하 JPEG로 줄입니다. 읽을 수 없는 형식이면 예외를 던집니다.
+window.compressImage = (file) => new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+        try {
+            const MAX_WIDTH = 800;
+            let width = img.width; let height = img.height;
+            if (width > MAX_WIDTH) { height = Math.round((height * MAX_WIDTH) / width); width = MAX_WIDTH; }
+            const canvas = document.createElement('canvas');
+            canvas.width = width; canvas.height = height;
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            const url = canvas.toDataURL('image/jpeg', 0.8);
+            if (!url.startsWith('data:image/jpeg')) throw new Error('image too large to convert');
+            resolve(url);
+        } catch (e) { reject(e); }
+        finally { URL.revokeObjectURL(objectUrl); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('cannot decode image')); };
+    img.src = objectUrl;
+});
+
+const readAsDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+});
+
 window.processFile = async (file) => {
     if(!file) return;
-    if(file.size > 2 * 1024 * 1024) {
-        await window.customDialog('alert', '용량 초과', '용량 제한: 2MB 이하만 업로드 가능합니다.', '⚠️');
-        return;
-    }
-
     const isImage = file.type.startsWith('image/');
-    const reader = new FileReader();
+    const fail = (title, msg) => window.customDialog('alert', title, msg, '⚠️');
 
-    reader.onload = (e) => {
-        if(isImage) {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                const MAX_WIDTH = 800;
-                let width = img.width; let height = img.height;
-                if (width > MAX_WIDTH) { height = Math.round((height * MAX_WIDTH) / width); width = MAX_WIDTH; }
-                canvas.width = width; canvas.height = height;
-                const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, width, height);
+    if (isImage && file.size > MAX_PHOTO_BYTES) { await fail('용량 초과', '사진은 30MB 이하만 첨부할 수 있어요.'); return; }
+    if (!isImage && file.size > MAX_FILE_BYTES) { await fail('용량 초과', '사진이 아닌 파일은 2MB 이하만 첨부할 수 있어요.'); return; }
 
-                window.currentFileData = { url: canvas.toDataURL('image/jpeg', 0.8), name: file.name, isImage: true };
-                if (window.writeMode !== 'edit') window.writeDraft.fileData = window.currentFileData;
-                window.applyFilePreview();
-                window.refreshSubmitState && window.refreshSubmitState();
-            };
-            img.src = e.target.result;
-        } else {
-            window.currentFileData = { url: e.target.result, name: file.name, isImage: false };
-            if (window.writeMode !== 'edit') window.writeDraft.fileData = window.currentFileData;
-            window.applyFilePreview();
-            window.refreshSubmitState && window.refreshSubmitState();
-        }
-    };
-    reader.readAsDataURL(file);
+    const seq = ++attachSeq;
+    window.attachBusy = true;
+    window.refreshSubmitState();
+    document.getElementById('fileNameDisplay').textContent = '첨부 준비 중…';
+
+    let url = null;
+    try { url = isImage ? await window.compressImage(file) : await readAsDataUrl(file); }
+    catch (e) { console.error(e); }
+    if (seq !== attachSeq) return;
+
+    window.attachBusy = false;
+    const tooLong = isImage && url && url.length > MAX_FILE_BYTES * 4 / 3;
+    if (url && !tooLong) { window.setAttachment({ url, name: file.name, isImage }); return; }
+
+    window.applyFilePreview(); // 이전 첨부 표시로 되돌림
+    window.refreshSubmitState();
+    if (tooLong) await fail('용량 초과', '사진이 너무 길거나 커서 줄여도 2MB를 넘어요.');
+    else if (isImage) await fail('사진을 열 수 없어요', '이 기기에서 지원하지 않는 형식이에요.<br>JPG나 PNG로 바꿔서 다시 첨부해 주세요.');
+    else await fail('파일을 읽지 못했어요', '파일을 다시 선택해 주세요.');
 };
 
 window.handleFileUpload = (event) => {
@@ -379,6 +426,7 @@ window.handleFileUpload = (event) => {
 };
 
 window.removeFile = () => {
+    window.cancelPendingAttachment();
     window.currentFileData = null; document.getElementById('fileInput').value = '';
     if (window.writeMode !== 'edit') window.writeDraft.fileData = null;
     window.applyFilePreview();
@@ -400,7 +448,7 @@ window.refreshSubmitState = () => {
     if (!btn || btn.dataset.busy === '1') return;
     const hasContent = document.getElementById('postInput').value.trim().length > 0;
     const hasLink = document.getElementById('linkUrlInput').value.trim().length > 0;
-    btn.disabled = !(hasContent || hasLink || window.currentFileData);
+    btn.disabled = window.attachBusy || !(hasContent || hasLink || window.currentFileData);
 };
 
 (() => {
@@ -544,20 +592,25 @@ window.openMasterAdmin = async () => {
         let html = '';
         boards.forEach(b => {
             const title = window.escapeHtml(b.title || '이름 없음');
-            const code = b.roomCode || '없음';
-            const owner = b.ownerUid ? (b.ownerUid.substring(0, 8) + '...') : '알 수 없음';
+            const code = window.escapeHtml(b.roomCode || '없음');
+            const owner = b.ownerUid ? (window.escapeHtml(String(b.ownerUid).substring(0, 8)) + '...') : '알 수 없음';
             const isDeleted = b.deletedAt ? '<span style="color:red; font-size:0.8rem;">(휴지통)</span>' : '';
             
             html += `
                 <tr>
-                    <td><a href="#board=${b.id}" class="admin-board-link" onclick="window.closeModal('adminModal'); setTimeout(()=>window.location.reload(), 50);"><strong>${title}</strong></a> ${isDeleted}</td>
+                    <td><a href="#board=${encodeURIComponent(b.id).replace(/'/g, '%27')}" class="admin-board-link"><strong>${title}</strong></a> ${isDeleted}</td>
                     <td><span style="background:var(--primary-soft); color:var(--primary); padding:4px 8px; border-radius:6px; font-weight:bold;">${code}</span></td>
                     <td style="color:var(--ink-3); font-family:monospace;">${owner}</td>
-                    <td><button class="btn-admin-del" onclick="window.forceDeleteBoard('${b.id}', '${code}')">강제 삭제</button></td>
+                    <td><button class="btn-admin-del">강제 삭제</button></td>
                 </tr>
             `;
         });
         listEl.innerHTML = html;
+        // 행 순서 = boards 순서. 보드 값은 HTML이 아니라 여기서 직접 넘깁니다.
+        listEl.querySelectorAll('tr').forEach((tr, i) => {
+            tr.querySelector('.admin-board-link').onclick = () => { window.closeModal('adminModal'); setTimeout(() => window.location.reload(), 50); };
+            tr.querySelector('.btn-admin-del').onclick = () => window.forceDeleteBoard(boards[i].id, boards[i].roomCode);
+        });
     } catch(e) { listEl.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 20px; color: red;">데이터를 불러오는 데 실패했습니다.</td></tr>'; }
 };
 
@@ -729,18 +782,22 @@ function initLobbyApp() {
               const card = document.createElement('div'); card.className = 'board-card trash-card';
               card.innerHTML = `
                 <div style="padding: 16px;"><h3 class="board-name">🗑️ ${window.escapeHtml(b.title || b.id)}</h3><p class="board-date">삭제일: ${new Date(b.deletedAt).toLocaleDateString()}</p></div>
-                <div class="trash-actions"><button class="btn-restore" onclick="window.restoreBoard('${b.id}', event)">복구</button><button class="btn-hard-del" onclick="window.hardDeleteBoard('${b.id}', event)">영구삭제</button></div>
+                <div class="trash-actions"><button class="btn-restore">복구</button><button class="btn-hard-del">영구삭제</button></div>
               `;
+              card.querySelector('.btn-restore').onclick = e => window.restoreBoard(b.id, e);
+              card.querySelector('.btn-hard-del').onclick = e => window.hardDeleteBoard(b.id, e);
               trashGrid.appendChild(card);
           } else {
               const card = document.createElement('div'); card.className = 'board-card';
-              const thumb = b.thumb ? `<img src="${b.thumb}" class="board-thumb" alt="">` : `<div class="board-thumb-empty">📝</div>`;
+              const thumbUrl = window.safeImageUrl(b.thumb);
+              const thumb = thumbUrl ? `<img src="${thumbUrl}" class="board-thumb" alt="">` : `<div class="board-thumb-empty">📝</div>`;
               const date = b.updatedAt ? new Date(b.updatedAt).toLocaleString('ko-KR', { dateStyle:'short', timeStyle:'short' }) : '–';
               card.innerHTML = `
                 ${thumb}
-                <button class="board-delete-btn" title="휴지통으로 이동" onclick="window.deleteBoard('${b.id}', event)">🗑️</button>
+                <button class="board-delete-btn" title="휴지통으로 이동">🗑️</button>
                 <div class="board-info"><h3 class="board-name">${window.escapeHtml(b.title || b.id)}</h3><p class="board-date">최근 활동: ${date}</p></div>
               `;
+              card.querySelector('.board-delete-btn').onclick = e => window.deleteBoard(b.id, e);
               card.onclick = () => { window.location.hash = `board=${b.id}`; window.location.reload(); };
               grid.appendChild(card);
           }
@@ -1011,7 +1068,7 @@ function initBoardApp() {
     el.innerHTML = `
       <div class="post-top">
         <div class="post-author-row">
-          <div class="author-avatar">${window.getInitials(p.author)}</div>
+          <div class="author-avatar">${window.escapeHtml(window.getInitials(p.author))}</div>
           <span class="post-author" data-real="${window.escapeHtml(p.author)}">${isAnon ? '익명' : window.escapeHtml(p.author)}</span>
         </div>
         <div class="post-btns">
@@ -1021,7 +1078,7 @@ function initBoardApp() {
       </div>
       <div class="post-body-content"></div>
       <div class="post-foot">
-        <button class="like-btn" data-id="${id}" data-type="${reactionType}">
+        <button class="like-btn" data-id="${window.escapeHtml(id)}" data-type="${window.escapeHtml(reactionType)}">
             <span class="like-icon">${getReactionIcon(reactionType)}</span>
             <span class="like-count">0</span>
         </button>
@@ -1064,8 +1121,12 @@ function initBoardApp() {
     el.addEventListener('drop', (e) => handleDropOnWall(e, id)); 
     
     el.addEventListener('pointerdown', e => {
-        if(window.currentLayout === 'canvas') startFreeDrag(e, id, el);
+        if(window.currentLayout !== 'canvas') return;
+        if (e.pointerType === 'touch') holdToDrag(e, id, el); else startFreeDrag(e, id, el);
     });
+    // 포스트잇을 옮기는 동안에만 화면 스크롤을 막습니다
+    el.addEventListener('touchmove', e => { if (dragState.id && e.cancelable) e.preventDefault(); }, { passive: false });
+    el.addEventListener('contextmenu', e => { if (dragState.id) e.preventDefault(); });
     return el;
   }
 
@@ -1074,23 +1135,25 @@ function initBoardApp() {
     const btns = el.querySelector('.post-btns');
     if (btns) btns.style.display = canManagePost(p) ? '' : 'none';
     let html = '';
-    if(p.fileData) {
-        if(p.fileData.isImage) html += `<img src="${p.fileData.url}" class="post-img" alt="첨부이미지" onload="window.debouncedLayout && window.debouncedLayout()" onclick="window.openImageViewer('${p.fileData.url}')">`;
-        else html += `<a href="${p.fileData.url}" download="${window.escapeHtml(p.fileData.name)}" class="post-file">📁 ${window.escapeHtml(p.fileData.name)}</a>`;
-    }
-    
-    if(p.linkUrl && /^https?:\/\//i.test(p.linkUrl)) {
-        const ytId = window.getYoutubeId(p.linkUrl);
-        const safeUrl = window.escapeHtml(p.linkUrl);
-        if(ytId) {
-            html += `<div class="yt-thumb-wrap" onclick="window.open('${safeUrl}', '_blank')"><img src="https://img.youtube.com/vi/${ytId}/hqdefault.jpg" class="yt-thumb"><div class="yt-play-icon">▶</div></div>`;
-        } else {
-            html += `<a href="${safeUrl}" target="_blank" rel="noopener" class="post-link">🔗 참고 링크</a>`;
-        }
-    }
+    const imgUrl  = p.fileData && p.fileData.isImage  ? window.safeImageUrl(p.fileData.url) : '';
+    const fileUrl = p.fileData && !p.fileData.isImage ? window.safeFileUrl(p.fileData.url)  : '';
+    if (imgUrl) html += `<img src="${imgUrl}" class="post-img" alt="첨부이미지">`;
+    if (fileUrl) html += `<a href="${fileUrl}" download="${window.escapeHtml(p.fileData.name)}" class="post-file">📁 ${window.escapeHtml(p.fileData.name)}</a>`;
+
+    const linkUrl = typeof p.linkUrl === 'string' && /^https?:\/\//i.test(p.linkUrl) ? p.linkUrl : '';
+    const ytId = linkUrl ? window.getYoutubeId(linkUrl) : null;
+    if (ytId) html += `<div class="yt-thumb-wrap"><img src="https://img.youtube.com/vi/${ytId}/hqdefault.jpg" class="yt-thumb"><div class="yt-play-icon">▶</div></div>`;
+    else if (linkUrl) html += `<a href="${window.escapeHtml(linkUrl)}" target="_blank" rel="noopener" class="post-link">🔗 참고 링크</a>`;
 
     html += `<div class="post-text">${window.escapeHtml(p.content || '')}</div>`;
-    el.querySelector('.post-body-content').innerHTML = html;
+    const bodyEl = el.querySelector('.post-body-content');
+    bodyEl.innerHTML = html;
+    if (imgUrl) {
+        const imgEl = bodyEl.querySelector('.post-img');
+        imgEl.onload  = () => window.debouncedLayout();
+        imgEl.onclick = () => window.openImageViewer(imgUrl);
+    }
+    if (ytId) bodyEl.querySelector('.yt-thumb-wrap').onclick = () => window.open(linkUrl, '_blank', 'noopener');
 
     let likeCount = 0;
     let hasLiked = false;
@@ -1117,11 +1180,13 @@ function initBoardApp() {
       Object.entries(p.comments).sort((a,b) => (a[1].timestamp || 0) - (b[1].timestamp || 0)).forEach(([cid, c]) => {
         const name = isAnon ? '익명' : window.escapeHtml(c.author || '?');
         const canDelComment = c.authorUid ? (c.authorUid === currentUserUid || isBoardOwner()) : isBoardOwner();
-        const delBtn = canDelComment ? `<button class="comment-del" title="댓글 삭제" onclick="window.deleteComment('${id}','${cid}')">✕</button>` : '';
+        const delBtn = canDelComment ? `<button class="comment-del" title="댓글 삭제" data-cid="${window.escapeHtml(cid)}">✕</button>` : '';
         cHtml += `<div class="comment-item"><span class="c-author">${name}</span><span class="c-text">${window.escapeHtml(c.text)}</span>${delBtn}</div>`;
       });
     }
-    list.innerHTML = cHtml; list.scrollTop = list.scrollHeight;
+    list.innerHTML = cHtml;
+    list.querySelectorAll('.comment-del').forEach(btn => { btn.onclick = () => window.deleteComment(id, btn.dataset.cid); });
+    list.scrollTop = list.scrollHeight;
 
     if (window.currentLayout === 'canvas' && (!dragState.id || dragState.id !== id)) {
       el.style.left = (p.x || 80) + 'px'; el.style.top  = (p.y || 80) + 'px';
@@ -1157,11 +1222,14 @@ function initBoardApp() {
 
       wrap.innerHTML = `
         <div class="column-head">
-          <input class="column-title-input" value="${window.escapeHtml(data.title||'')}" placeholder="섹션 이름" onchange="window.renameColumn('${cid}', this.value)" ${canManageCol ? '' : 'disabled'}>
-          <button class="column-del-btn" onclick="window.deleteColumn('${cid}')" title="섹션 삭제" ${canManageCol ? '' : 'style="display:none;"'}>✕</button>
+          <input class="column-title-input" value="${window.escapeHtml(data.title||'')}" placeholder="섹션 이름" ${canManageCol ? '' : 'disabled'}>
+          <button class="column-del-btn" title="섹션 삭제" ${canManageCol ? '' : 'style="display:none;"'}>✕</button>
         </div>
-        <button class="column-add-post" onclick="window.openWriteModal('${cid}')">＋ 포스트잇 추가</button>
-        <div class="column-body" id="colbody-${cid}"></div>`;
+        <button class="column-add-post">＋ 포스트잇 추가</button>
+        <div class="column-body" id="colbody-${window.escapeHtml(cid)}"></div>`;
+      wrap.querySelector('.column-title-input').onchange = e => window.renameColumn(cid, e.target.value);
+      wrap.querySelector('.column-del-btn').onclick = () => window.deleteColumn(cid);
+      wrap.querySelector('.column-add-post').onclick = () => window.openWriteModal(cid);
       
       wrap.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
       wrap.addEventListener('drop', e => {
@@ -1179,12 +1247,40 @@ function initBoardApp() {
     Object.keys(localColEls).forEach(cid => { if (!localColumnsData[cid]) { localColEls[cid].remove(); delete localColEls[cid]; } });
   }
 
+  // 요소를 옮기면 브라우저가 안에 있던 입력 칸의 포커스를 풀어 버립니다(키보드 닫힘·한글 조합 끊김).
+  // 순서가 이미 맞으면 건드리지 않고, 바꿔야 할 때도 입력 중인 글은 두고 나머지만 옮깁니다.
+  function applyOrder(container, current, sorted) {
+      if (current.every((el, i) => el === sorted[i])) return;
+      const pinned = sorted.find(el => el.contains(document.activeElement));
+      let beforePinned = !!pinned;
+      sorted.forEach(el => {
+          if (el === pinned) { beforePinned = false; return; }
+          if (beforePinned) container.insertBefore(el, pinned); else container.appendChild(el);
+      });
+  }
+
+  // 다른 섹션으로 옮겨야 할 때는 옮긴 뒤 포커스를 되돌립니다.
+  function moveTo(target, el) {
+      if (el.parentElement === target) return;
+      const active = el.contains(document.activeElement) ? document.activeElement : null;
+      target.appendChild(el);
+      if (active) active.focus({ preventScroll: true });
+  }
+
+  function sortByCreatedAt(posts, order) {
+      return [...posts].sort((a, b) => {
+          const ta = allPostsData[a.id]?.createdAt || 0;
+          const tb = allPostsData[b.id]?.createdAt || 0;
+          return order === 'top' ? tb - ta : ta - tb;
+      });
+  }
+
   window.renderPostsOrder = function() {
     if(window.currentLayout === 'canvas') {
         Object.keys(localPosts).forEach(id => {
             const p = allPostsData[id];
             const el = localPosts[id];
-            if (el.parentElement !== document.getElementById('board')) document.getElementById('board').appendChild(el);
+            moveTo(document.getElementById('board'), el);
             el.style.position = 'absolute'; el.style.left = (p.x || 80) + 'px'; el.style.top = (p.y || 80) + 'px'; el.style.transform = '';
         });
         return;
@@ -1195,12 +1291,7 @@ function initBoardApp() {
     
     if (window.currentLayout === 'wall') {
         const posts = Array.from(board.querySelectorAll('.post-it'));
-        posts.sort((a,b) => {
-            const ta = allPostsData[a.id]?.createdAt || 0; 
-            const tb = allPostsData[b.id]?.createdAt || 0;
-            return order === 'top' ? tb - ta : ta - tb;
-        });
-        posts.forEach(p => { if(!dragState.id || dragState.id !== p.id) board.appendChild(p); }); 
+        applyOrder(board, posts, sortByCreatedAt(posts, order));
         return; 
     }
 
@@ -1212,18 +1303,13 @@ function initBoardApp() {
         const firstCid = Object.keys(localColumnsData)[0];
         const bodyId   = `colbody-${p.columnId || firstCid}`;
         const target = document.getElementById(bodyId) || board;
-        if (el.parentElement !== target && (!dragState.id || dragState.id !== id)) target.appendChild(el);
+        if (!dragState.id || dragState.id !== id) moveTo(target, el);
     });
 
     parentContainers.forEach(container => {
         if(!container) return;
         const posts = Array.from(container.querySelectorAll('.post-it'));
-        posts.sort((a,b) => {
-            const ta = allPostsData[a.id]?.createdAt || 0; 
-            const tb = allPostsData[b.id]?.createdAt || 0;
-            return order === 'top' ? tb - ta : ta - tb;
-        });
-        posts.forEach(p => { if(!dragState.id || dragState.id !== p.id) container.appendChild(p); }); 
+        applyOrder(container, posts, sortByCreatedAt(posts, order));
     });
   };
 
@@ -1234,7 +1320,7 @@ function initBoardApp() {
       const bodyId   = `colbody-${colId || firstCid}`;
       target = document.getElementById(bodyId) || target;
     }
-    if (el.parentElement !== target) target.appendChild(el);
+    moveTo(target, el);
   }
 
   function refreshAllAuthors () {
@@ -1270,6 +1356,7 @@ function initBoardApp() {
             myName = ''; return; // 취소시 중단
         }
     }
+    window.cancelPendingAttachment();
     currentColId  = colId; currentEditId = null; window.writeMode = 'new';
     document.getElementById('fileInput').value = '';
     // 임시저장(드래프트) 복원: 실수로 창을 닫아도 쓰던 글이 유지됩니다
@@ -1286,6 +1373,7 @@ function initBoardApp() {
 
   window.editPost = id => {
     currentEditId = id; const p = allPostsData[id]; if (!p) return;
+    window.cancelPendingAttachment();
     window.writeMode = 'edit';
     document.getElementById('fileInput').value = '';
     document.getElementById('postInput').value    = p.content || '';
@@ -1300,6 +1388,7 @@ function initBoardApp() {
 
   window.submitPost = async () => {
     if (isSubmitting) return; // 중복 제출 방지
+    if (window.attachBusy) { window.showToast('첨부를 준비하고 있어요. 잠시만 기다려 주세요.'); return; }
     if (!myName) {
         myName = await window.customDialog('prompt', '반가워요!', '보드에서 사용할 이름을 입력해 주세요.', '👋');
         if(myName && myName.trim()) {
@@ -1333,12 +1422,14 @@ function initBoardApp() {
         const rand = (v, r) => v + (Math.random() * r * 2 - r);
         // 캔버스: 글이 쌓일수록 계단식으로 조금씩 어긋나게 배치해 겹침을 줄입니다
         const cascade = (Object.keys(allPostsData).length % 8) * 28;
+        const boardEl = document.getElementById('board');
         const newRef = await push(boardRef, {
           content, fileData: fileData, linkUrl, color,
           author:    myName,
           authorUid: currentUserUid,
-          x:         rand(window.innerWidth  / 2 - 137 + cascade - 112, 12),
-          y:         rand(window.innerHeight / 2 - 80 + cascade - 112,  12),
+          // 지금 보고 있는 위치에 놓고, 좁은 화면에서 왼쪽 밖(음수 좌표)으로 나가지 않게 합니다
+          x:         boardEl.scrollLeft + Math.max(16, rand(window.innerWidth  / 2 - 137 + cascade - 112, 12)),
+          y:         boardEl.scrollTop  + Math.max(16, rand(window.innerHeight / 2 - 80 + cascade - 112,  12)),
           columnId:  currentColId || null,
           createdAt: Date.now()
         });
@@ -1488,6 +1579,22 @@ function initBoardApp() {
       }
       
       requestAnimationFrame(autoScrollLoop);
+  }
+
+  // 터치: 손가락으로 밀면 화면 스크롤, 잠깐 누르고 있으면 포스트잇 이동 (담벼락·컬럼과 같은 200ms)
+  function holdToDrag (e, id, el) {
+    if (!e.isPrimary) return;
+    const cancel = () => {
+        clearTimeout(timer);
+        document.removeEventListener('pointermove', onHoldMove);
+        document.removeEventListener('pointerup', cancel);
+        document.removeEventListener('pointercancel', cancel);
+    };
+    const onHoldMove = m => { if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) > 8) cancel(); };
+    const timer = setTimeout(() => { cancel(); startFreeDrag(e, id, el); }, 200);
+    document.addEventListener('pointermove', onHoldMove);
+    document.addEventListener('pointerup', cancel);
+    document.addEventListener('pointercancel', cancel);
   }
 
   function startFreeDrag (e, id, el) {

@@ -155,12 +155,14 @@ body.post-order-top #board[data-layout="column"] .column-body { flex-direction: 
 }
 
 /* 🌟 동적 스크롤 충돌 제어: 캔버스는 이동 자유, 나머지는 스크롤 허용 */
-#board[data-layout="canvas"] { touch-action: none !important; overflow: auto; min-width: 100vw; min-height: 100vh; min-height: 100dvh; -webkit-overflow-scrolling: touch; }
+#board[data-layout="canvas"] { touch-action: pan-x pan-y !important; overflow: auto; min-width: 100vw; min-height: 100vh; min-height: 100dvh; -webkit-overflow-scrolling: touch; }
 #board[data-layout="wall"] { touch-action: pan-y !important; display: block; padding: 0; overflow-y: auto !important; overflow-x: hidden !important; height: 100vh; height: 100dvh; -webkit-overflow-scrolling: touch;}
 #board[data-layout="column"] { touch-action: pan-x pan-y !important; display: flex; flex-direction: row; gap: 24px; align-items: flex-start; padding: 130px 32px 40px; overflow-x: auto; overflow-y: hidden; height: 100vh; height: 100dvh; -webkit-overflow-scrolling: touch;}
 
 #board[data-layout="canvas"] .post-it { position: absolute; }
 #board[data-layout="canvas"] .post-img { max-height: 150px; }
+/* 터치 기기: 길게 눌러 옮길 때 글자 선택이 먼저 시작되지 않게 */
+@media (pointer: coarse) { #board[data-layout="canvas"] .post-body-content { user-select: none; -webkit-user-select: none; } }
 #board[data-layout="wall"] .post-it { position: absolute !important; transform: none !important; width: 280px !important; cursor: grab; margin: 0 !important; transition: left 0.3s var(--ease-spring), top 0.3s var(--ease-spring), box-shadow 0.15s; }
 #board[data-layout="column"] .post-it { position:relative !important; left:auto !important; top:auto !important; transform:none !important; width:100%; cursor:grab; margin-bottom: 16px; flex-shrink: 0;}
 

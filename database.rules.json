@@ -5,7 +5,23 @@
         ".read": "auth != null",
         ".write": "auth != null && ((!data.exists() && newData.child('ownerUid').val() == auth.uid) || (data.exists() && (data.child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')))",
         "updatedAt": {
-          ".write": "auth != null"
+          ".write": "auth != null",
+          ".validate": "newData.isNumber()"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "ownerUid": {
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        },
+        "roomCode": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{1,12}$/)"
+        },
+        "deletedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "thumb": {
+          ".validate": "newData.isString() && newData.val().length <= 3000000 && newData.val().beginsWith('data:image/') && !newData.val().contains('\"') && !newData.val().contains(\"'\") && !newData.val().contains('<')"
         }
       },
       ".indexOn": [
@@ -19,33 +35,85 @@
         ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')",
         "columns": {
           "$colId": {
-            ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com' || (!data.exists() && newData.child('createdBy').val() == auth.uid) || (data.exists() && data.child('createdBy').val() == auth.uid))"
+            ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com' || (!data.exists() && newData.child('createdBy').val() == auth.uid) || (data.exists() && data.child('createdBy').val() == auth.uid))",
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 500"
+            },
+            "order": {
+              ".validate": "newData.isNumber()"
+            },
+            "createdBy": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            }
           }
         },
         "posts": {
           "$postId": {
             ".write": "auth != null && ((!data.exists() && newData.child('authorUid').val() == auth.uid) || (data.exists() && (data.child('authorUid').val() == auth.uid || root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')))",
             "columnId": {
-              ".write": "auth != null"
+              ".write": "auth != null",
+              ".validate": "newData.isString() && newData.val().length <= 128"
             },
             "comments": {
               "$commentId": {
-                ".write": "auth != null && ((!data.exists() && newData.child('authorUid').val() == auth.uid) || (data.exists() && (data.child('authorUid').val() == auth.uid || root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')))"
+                ".write": "auth != null && ((!data.exists() && newData.child('authorUid').val() == auth.uid) || (data.exists() && (data.child('authorUid').val() == auth.uid || root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')))",
+                "author": {
+                  ".validate": "newData.isString() && newData.val().length <= 100"
+                },
+                "authorUid": {
+                  ".validate": "newData.isString() && newData.val().length <= 128"
+                },
+                "text": {
+                  ".validate": "newData.isString() && newData.val().length <= 500"
+                },
+                "timestamp": {
+                  ".validate": "newData.isNumber()"
+                }
               }
             },
             "createdAt": {
-              ".write": "auth != null"
+              ".write": "auth != null",
+              ".validate": "newData.isNumber()"
             },
             "likes": {
               "$uid": {
-                ".write": "auth != null && $uid == auth.uid"
+                ".write": "auth != null && $uid == auth.uid",
+                ".validate": "newData.isBoolean()"
               }
             },
             "x": {
-              ".write": "auth != null"
+              ".write": "auth != null",
+              ".validate": "newData.isNumber()"
             },
             "y": {
-              ".write": "auth != null"
+              ".write": "auth != null",
+              ".validate": "newData.isNumber()"
+            },
+            "content": {
+              ".validate": "newData.isString() && newData.val().length <= 2000"
+            },
+            "author": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "authorUid": {
+              ".validate": "newData.isString() && newData.val().length <= 128"
+            },
+            "color": {
+              ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{3,8}$/)"
+            },
+            "linkUrl": {
+              ".validate": "newData.isString() && newData.val().length <= 2000 && (newData.val() == '' || newData.val().matches(/^https?:\\/\\//i))"
+            },
+            "fileData": {
+              "url": {
+                ".validate": "newData.isString() && newData.val().length <= 3000000 && (newData.val().beginsWith('data:') || newData.val().beginsWith('https://')) && !newData.val().contains('\"') && !newData.val().contains(\"'\") && !newData.val().contains('<')"
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 500"
+              },
+              "isImage": {
+                ".validate": "newData.isBoolean()"
+              }
             }
           },
           ".write": "auth != null && (root.child('board_meta').child($boardId).child('ownerUid').val() == auth.uid || auth.token.email == 'kimsh1126@gmail.com')"
@@ -58,7 +126,8 @@
     "room_codes": {
       "$code": {
         ".read": true,
-        ".write": "auth != null && (auth.token.email == 'kimsh1126@gmail.com' || ((newData.exists() && root.child('board_meta').child(newData.val()).child('ownerUid').val() == auth.uid) || (!newData.exists() && data.exists() && root.child('board_meta').child(data.val()).child('ownerUid').val() == auth.uid)))"
+        ".write": "auth != null && (auth.token.email == 'kimsh1126@gmail.com' || ((newData.exists() && root.child('board_meta').child(newData.val()).child('ownerUid').val() == auth.uid) || (!newData.exists() && data.exists() && root.child('board_meta').child(data.val()).child('ownerUid').val() == auth.uid)))",
+        ".validate": "newData.isString() && newData.val().length <= 128"
       }
     }
   }
