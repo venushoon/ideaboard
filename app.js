@@ -890,8 +890,10 @@ function initLobbyApp() {
               card.innerHTML = `
                 ${thumb}
                 <button class="board-delete-btn" title="휴지통으로 이동">🗑️</button>
+                <button class="board-copy-btn" title="섹션과 설정을 복사해 새 보드 만들기">📑 복제</button>
                 <div class="board-info"><h3 class="board-name">${window.escapeHtml(b.title || b.id)}</h3><p class="board-date">최근 활동: ${date}</p></div>
               `;
+              card.querySelector('.board-copy-btn').onclick = e => { e.stopPropagation(); window.openCopyBoard(b.id, b.title || ''); };
               card.querySelector('.board-delete-btn').onclick = e => window.deleteBoard(b.id, e);
               card.onclick = () => { window.location.hash = `board=${b.id}`; window.location.reload(); };
               grid.appendChild(card);
@@ -900,29 +902,100 @@ function initLobbyApp() {
         trashSection.style.display = hasTrash ? 'block' : 'none';
     });
 
+    // 새 보드를 만들고 id를 돌려줍니다. content: { settings, columns, posts } (모두 생략 가능)
+    async function makeBoard(title, content = {}) {
+        const newBoardId = push(ref(db, 'boards')).key;
+        let roomCode;
+        do { roomCode = Math.random().toString(36).substring(2, 8).toUpperCase(); }
+        while ((await get(ref(db, `room_codes/${roomCode}`))).exists());
+
+        // DB 규칙이 방장을 board_meta로 확인하므로 반드시 먼저 만듭니다
+        await set(ref(db, `board_meta/${newBoardId}`), { title, ownerUid: currentUserUid, roomCode, updatedAt: Date.now() });
+        try {
+            // 중간에 창을 닫아도 참여 코드는 통하도록 내용보다 먼저 등록합니다
+            await set(ref(db, `room_codes/${roomCode}`), newBoardId);
+            await set(ref(db, `boards/${newBoardId}/settings`), { ...content.settings, title });
+            if (content.columns) await set(ref(db, `boards/${newBoardId}/columns`), content.columns);
+            // 사진이 많으면 한 번에 쓸 수 있는 크기를 넘으므로 글은 하나씩 저장합니다
+            for (const [id, p] of Object.entries(content.posts || {})) await set(ref(db, `boards/${newBoardId}/posts/${id}`), p);
+        } catch (e) {
+            // 만들다 만 보드가 목록에 남지 않게 지웁니다 (코드 삭제 권한은 board_meta로 확인하므로 board_meta는 마지막)
+            await remove(ref(db, `room_codes/${roomCode}`)).catch(() => {});
+            await remove(ref(db, `boards/${newBoardId}`)).catch(() => {});
+            await remove(ref(db, `board_meta/${newBoardId}`)).catch(() => {});
+            throw e;
+        }
+        return newBoardId;
+    }
+
     window.createBoardFromLobby = async () => {
         const name = await window.customDialog('prompt', '새 보드 생성', '새 보드의 이름을 지정해 주세요.', '✨');
-        if (name && name.trim()) { 
-            const newBoardId = push(ref(db, 'boards')).key; 
-            
-            let roomCode;
-            let isUnique = false;
-            while(!isUnique) {
-                roomCode = Math.random().toString(36).substring(2, 8).toUpperCase(); 
-                const snap = await get(ref(db, `room_codes/${roomCode}`));
-                if(!snap.exists()) isUnique = true;
-            }
-            
-            await set(ref(db, `board_meta/${newBoardId}`), {
-                title: name.trim(), ownerUid: currentUserUid, roomCode: roomCode, updatedAt: Date.now()
-            });
-            await set(ref(db, `boards/${newBoardId}/settings`), {
-                title: name.trim()
-            });
-            await set(ref(db, `room_codes/${roomCode}`), newBoardId);
-            
-            window.location.hash = `board=${newBoardId}`; window.location.reload(); 
-        }
+        if (!name || !name.trim()) return;
+        try {
+            const newBoardId = await makeBoard(name.trim());
+            window.location.hash = `board=${newBoardId}`; window.location.reload();
+        } catch (e) { console.error(e); window.showToast('보드를 만들지 못했어요. 다시 시도해 주세요.'); }
+    };
+
+    /* ── 보드 복제: 섹션·설정과 (선택하면) 내가 쓴 글만. 학생 글·댓글·반응은 복사하지 않습니다 ── */
+    let copySourceId = null;
+    let isCopying = false;
+    window.closeCopyBoard = () => {
+        if (isCopying) { window.showToast('복제가 끝날 때까지 잠시만 기다려 주세요.'); return; }
+        window.closeModal('copyBoardModal');
+    };
+    window.addEventListener('beforeunload', e => { if (isCopying) e.preventDefault(); });
+    window.openCopyBoard = (boardId, title) => {
+        copySourceId = boardId;
+        document.getElementById('copyBoardTitle').value = `${title} (복사본)`.trim();
+        document.getElementById('copyMyPosts').checked = true;
+        window.openModal('copyBoardModal');
+        setTimeout(() => document.getElementById('copyBoardTitle').select(), 100);
+    };
+
+    const copyColumns = (columns) => Object.fromEntries(Object.entries(columns || {}).map(([id, c]) =>
+        [id, { title: String(c.title || '').slice(0, 500), order: Number(c.order) || 0, createdBy: currentUserUid }]));
+
+    // 예전 글에는 지금 DB 규칙에 맞지 않는 값이 있을 수 있어, 필요한 항목만 골라 다듬습니다
+    const copyMyPosts = (posts) => Object.fromEntries(Object.entries(posts || {})
+        .filter(([, p]) => p.authorUid === currentUserUid)
+        .map(([id, p]) => {
+            const f = p.fileData;
+            const url = f ? (f.isImage ? window.safeImageUrl(f.url) : window.safeFileUrl(f.url)) : '';
+            return [id, {
+                content: String(p.content || '').slice(0, 2000),
+                linkUrl: /^https?:\/\//i.test(p.linkUrl) ? String(p.linkUrl).slice(0, 2000) : '',
+                color: /^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : '#ffffff',
+                fileData: url ? { url, name: String(f.name || '첨부파일').slice(0, 500), isImage: !!f.isImage } : null,
+                author: String(p.author || '선생님').slice(0, 100),
+                authorUid: currentUserUid,
+                x: Number(p.x) || 80, y: Number(p.y) || 80,
+                columnId: p.columnId ? String(p.columnId) : null,
+                createdAt: Number(p.createdAt) || Date.now()
+            }];
+        }));
+
+    window.copyBoard = async () => {
+        const btn = document.getElementById('copyBoardBtn');
+        const title = document.getElementById('copyBoardTitle').value.trim();
+        if (isCopying) return;
+        if (!title) { window.showToast('새 보드의 이름을 입력해 주세요.'); return; }
+
+        isCopying = true; btn.disabled = true; btn.textContent = '복제 중…';
+        try {
+            const from = `boards/${copySourceId}`;
+            const read = async path => (await get(ref(db, `${from}/${path}`))).val();
+            const [settings, columns, posts] = await Promise.all([
+                read('settings'), read('columns'), document.getElementById('copyMyPosts').checked ? read('posts') : null
+            ]);
+            // 잠근 보드를 복제해도 새 보드는 글쓰기 가능으로 시작합니다
+            await makeBoard(title, { settings: { ...settings, access: 'write' }, columns: copyColumns(columns), posts: copyMyPosts(posts) });
+            window.closeModal('copyBoardModal');
+            window.showToast('보드를 복제했어요. 참여 코드는 새로 만들어졌어요.');
+        } catch (e) {
+            console.error(e);
+            window.showToast('복제하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
+        } finally { isCopying = false; btn.disabled = false; btn.textContent = '복제하기'; }
     };
 }
 

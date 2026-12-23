@@ -22,7 +22,7 @@
         window.addEventListener('touchmove', function() {}, {passive: false});
     });
 </script>
-<link rel="stylesheet" href="style.css?v=20261223-3">
+<link rel="stylesheet" href="style.css?v=20261223-4">
 </head>
 <body>
 
@@ -149,6 +149,25 @@
           <button id="calcBtn" class="btn" style="background: var(--navy); color: white;" onclick="calculateStorage()">현재 첨부파일 사용량 계산하기</button>
       </div>
       <button id="cleanBtn" class="btn-danger" style="display:none; width: 100%;" onclick="cleanUpFiles()">🚨 전체 보드의 사진/첨부파일 일괄 삭제</button>
+  </div>
+</div>
+
+<div class="overlay" id="copyBoardModal" onclick="if(event.target===this) closeCopyBoard()">
+  <div class="modal-content" style="max-width: 440px;">
+    <div class="modal-header">
+      <h3 style="margin:0;">📑 보드 복제</h3>
+      <button class="modal-close" onclick="closeCopyBoard()">✕</button>
+    </div>
+    <div class="field">
+      <label class="field-label" for="copyBoardTitle">새 보드 이름</label>
+      <input id="copyBoardTitle" class="modal-input" type="text" maxlength="100" onkeydown="if(event.key==='Enter' && !event.isComposing) copyBoard()">
+    </div>
+    <label class="copy-option"><input type="checkbox" id="copyMyPosts" checked> 내가 쓴 글도 복사</label>
+    <p class="field-hint">섹션과 설정이 그대로 복사돼요. 학생 글과 댓글, 반응은 복사되지 않아요.</p>
+    <div class="btn-wrap" style="margin-top: 20px;">
+      <button class="btn btn-cancel" onclick="closeCopyBoard()">취소</button>
+      <button class="btn btn-submit" id="copyBoardBtn" style="background:var(--primary);" onclick="copyBoard()">복제하기</button>
+    </div>
   </div>
 </div>
 
@@ -413,6 +432,6 @@
 </aside>
 
 <div id="toast"></div>
-<script type="module" src="app.js?v=20261223-3"></script>
+<script type="module" src="app.js?v=20261223-4"></script>
 </body>
 </html>
