@@ -3,7 +3,7 @@
    - 글은 이 창을 연 보드 창(window.opener.opinionHost)에서 받아, 바뀌면 바로 반영합니다.
    - AI와 학생이 쓴 글은 모두 textContent로만 화면에 넣습니다.
 ───────────────────────────────────────────── */
-import { readAi, readResult, saveResult, prepare, chatPrompt, parseChatAnswer, askAi } from './ai.js?v=20261224-1';
+import { readAi, readResult, saveResult, prepare, chatPrompt, parseChatAnswer, askAi } from './ai.js?v=20261224-2';
 
 const $ = id => document.getElementById(id);
 const make = (tag, cls = '', props = {}, ...children) => {

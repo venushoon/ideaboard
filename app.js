@@ -632,7 +632,7 @@ window.getYoutubeId = function(url) {
 // ─────────────────────────────────────────────
 import { initializeApp }    from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, onValue, set, update, push, remove, get, onChildAdded, onChildChanged, onChildRemoved, query, orderByChild, equalTo, limitToFirst } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { readAi, saveAi, forgetAi, checkKey } from "./ai.js?v=20261224-1";
+import { readAi, saveAi, forgetAi, checkKey } from "./ai.js?v=20261224-2";
 import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 /* 🔥 주의: 선생님의 Firebase 설정값으로 변경해주세요! */
@@ -1137,7 +1137,8 @@ function initBoardApp(boardMeta, canOpenTrash) {
       let spacer = document.getElementById('masonry-spacer');
       if (!spacer) {
           spacer = document.createElement('div'); spacer.id = 'masonry-spacer';
-          spacer.style.position = 'absolute'; spacer.style.width = '1px'; spacer.style.visibility = 'hidden';
+          // 높이가 0이면 브라우저가 스크롤 길이에 넣지 않아 맨 아래 여백이 사라집니다
+          spacer.style.position = 'absolute'; spacer.style.width = '1px'; spacer.style.height = '1px'; spacer.style.visibility = 'hidden';
           board.appendChild(spacer);
       }
       spacer.style.top = `${bottom + 140}px`;
