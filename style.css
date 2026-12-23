@@ -199,6 +199,7 @@ body.post-order-top #board[data-layout="column"] .column-body { flex-direction: 
 .nav-btn.btn-share { margin-left: 4px; background: var(--chalkboard); color: #fff; font-weight: 700; }
 .nav-btn.btn-share:hover { background: var(--chalkboard-2); }
 
+@media (max-width: 1000px) { .btn-opinions span { display: none; } .btn-opinions { padding: 0 10px; } }
 @media (max-width: 860px) { .nav-back span, .nav-icon-btn span { display: none; } .nav-back, .nav-icon-btn { padding: 0 10px; } }
 /* 좁은 화면: 제목·코드 폭에 맞춰 줄이고 오른쪽 버튼을 밀어내지 않게 */
 @media (max-width: 700px) {
@@ -209,7 +210,7 @@ body.post-order-top #board[data-layout="column"] .column-body { flex-direction: 
   .access-chip { padding: 4px 5px; } .access-text { display: none; }
   .nav-right { gap: 0; padding: 3px; }
   /* 휴대폰은 상단이 좁아 공유 창에서 엽니다 */
-  .btn-slides { display: none; }
+  .btn-slides, .btn-opinions { display: none; }
 }
 
 /* 어두운 배경(밤·칠판) */
@@ -500,6 +501,14 @@ body.no-comment .post-it:not(.has-comments) .comments-wrap { display: none; }
 input:checked + .slider { background: var(--chalkboard); }
 input:checked + .slider::before { transform: translateX(20px); }
 .toggle-switch input:focus-visible + .slider { outline: 3px solid #2f8f73; outline-offset: 2px; }
+.ai-lead { margin: -4px 0 12px; }
+.ai-key-row { display: flex; align-items: center; gap: 8px; }
+.ai-key-row .sb-input { flex: 1; min-width: 0; }
+.ai-status { flex: 1; font-size: 1rem; color: var(--ink-3); } .ai-status strong { color: var(--chalkboard); }
+.ai-error { color: var(--red); }
+#aiModelWrap { margin-top: 20px; }
+.ai-notes { margin: 14px 0 0; padding-left: 18px; font-size: .9rem; line-height: 1.5; color: var(--ink-3); }
+.ai-notes a { color: var(--chalkboard); }
 @media (max-width: 700px) { .sidebar { --pad: 18px; } }
 
 /* ─────────────────────────────────────────────

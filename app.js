@@ -632,6 +632,7 @@ window.getYoutubeId = function(url) {
 // ─────────────────────────────────────────────
 import { initializeApp }    from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getDatabase, ref, onValue, set, update, push, remove, get, onChildAdded, onChildChanged, onChildRemoved, query, orderByChild, equalTo, limitToFirst } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import { readAi, saveAi, forgetAi, checkKey } from "./ai.js?v=20261224-1";
 import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 /* 🔥 주의: 선생님의 Firebase 설정값으로 변경해주세요! */
@@ -672,6 +673,7 @@ window.signInWithGoogle = () => {
 };
 
 window.logout = () => {
+    forgetAi(); // 여럿이 쓰는 컴퓨터에 AI 키가 남지 않게 합니다
     signOut(auth).then(() => { window.location.hash = ''; window.location.reload(); });
 };
 
@@ -1240,7 +1242,7 @@ function initBoardApp(boardMeta, canOpenTrash) {
   // 방장이 아니면 설정 진입점 숨기기
   document.querySelector('.board-header-info').classList.toggle('can-edit', isBoardOwner());
   if (!isBoardOwner()) {
-      document.querySelectorAll('.nav-icon-btn').forEach(btn => btn.style.display = 'none');
+      document.querySelectorAll('.nav-icon-btn, .owner-only').forEach(btn => btn.style.display = 'none');
   }
 
   const DARK_BACKGROUNDS = ['#111827', '#1f5143'];
@@ -1804,6 +1806,71 @@ function initBoardApp(boardMeta, canOpenTrash) {
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) window.moveSlide(dx < 0 ? 1 : -1);
   });
   slideEl.addEventListener('pointercancel', () => { swipe = null; });
+
+  /* ── 의견 모아 보기: 새 창(opinions.html)이 이 창에서 글을 받아 갑니다. AI 호출은 새 창에서 합니다 ── */
+  window.opinionHost = {
+      boardId: currentBoardId,
+      uid: currentUserUid,
+      // 바뀌었는지 비교하기 쉽게 글자열로 줍니다. 이름은 본문에서 가리는 데만 쓰고 화면이나 AI에 넘기지 않습니다.
+      read: () => JSON.stringify({
+          title: document.getElementById('boardTitleText').textContent,
+          description: document.getElementById('sbDescInput').value,
+          names: [...new Set(Object.values(allPostsData).map(p => String(p.author || '')))].sort(),
+          posts: slideIds().map(id => {
+              const p = allPostsData[id];
+              const section = window.currentLayout === 'column' ? localColumnsData[placedColumnId(p.columnId)] : null;
+              return {
+                  id, text: String(p.content || '').trim(), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#ffffff',
+                  section: section ? String(section.title || '') : '',
+                  image: !!(p.fileData?.isImage && window.safeImageUrl(p.fileData.url)), file: !!p.fileData, link: !!p.linkUrl
+              };
+          })
+      }),
+      image: id => window.safeImageUrl(allPostsData[id]?.fileData?.url)
+  };
+
+  window.openOpinions = () => {
+      if (!isBoardOwner()) return;
+      window.closeModal('shareModal');
+      if (Object.keys(localPosts).length === 0) { window.showToast('아직 모아 볼 글이 없어요.'); return; }
+      const w = Math.min(1400, screen.availWidth), h = Math.min(900, screen.availHeight);
+      const win = window.open(`opinions.html#board=${encodeURIComponent(currentBoardId)}`, `opinions_${currentBoardId}`, `width=${w},height=${h}`);
+      if (win) win.focus();
+      else window.customDialog('alert', '새 창이 막혔어요', '주소창 옆의 팝업 차단 표시를 눌러 이 사이트의 팝업을 허용해 주세요.');
+  };
+
+  (function initAiSettings() {
+      if (!isBoardOwner()) { document.getElementById('aiSettings').remove(); return; }
+      const $ = id => document.getElementById(id);
+      const HINTS = { best: '글 30개에 한 번 100원 안팎이에요. (어림값)', light: '글 30개에 한 번 몇 원이에요. 묶음이 조금 거칠 수 있어요. (어림값)' };
+      const showError = text => { $('aiError').textContent = text; $('aiError').hidden = !text; };
+      const paint = () => {
+          const { key, model } = readAi(currentUserUid);
+          $('aiKeyForm').hidden = !!key;
+          $('aiConnected').hidden = $('aiModelWrap').hidden = !key;
+          $('aiKeyTail').textContent = key ? `····${key.slice(-4)}` : '';
+          document.querySelectorAll('#aiModel input').forEach(input => { input.checked = input.value === model; });
+          $('aiModelHint').textContent = HINTS[model] || '';
+      };
+      $('aiKeyForm').onsubmit = async e => {
+          e.preventDefault();
+          const key = $('aiKeyInput').value.trim();
+          if (!key) { showError('API 키를 붙여넣어 주세요.'); return; }
+          showError('');
+          $('aiConnectBtn').disabled = true; $('aiConnectBtn').textContent = '확인 중…';
+          try {
+              await checkKey(key);
+              saveAi(currentUserUid, { key });
+              $('aiKeyInput').value = '';
+              window.showToast('AI를 연결했어요.');
+          } catch (err) { showError(err.message); }
+          $('aiConnectBtn').disabled = false; $('aiConnectBtn').textContent = '연결';
+          paint();
+      };
+      $('aiDisconnectBtn').onclick = () => { saveAi(currentUserUid, { key: '' }); paint(); window.showToast('이 브라우저에서 키를 지웠어요.'); };
+      $('aiModel').onchange = e => { saveAi(currentUserUid, { model: e.target.value }); paint(); };
+      paint();
+  })();
 
   window.updateSettings = () => {
       // 목록에 없는 예전 값이면 select가 비므로, 빈 값으로 덮어쓰지 않게 뺍니다

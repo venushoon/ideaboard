@@ -23,13 +23,14 @@
         window.addEventListener('touchmove', function() {}, {passive: false});
     });
 </script>
-<link rel="stylesheet" href="style.css?v=20261223-6">
+<link rel="stylesheet" href="style.css?v=20261224-1">
 </head>
 <body>
 
 <!-- 아이콘 (선 색은 글자색을 따릅니다) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-gather" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.5"/><circle cx="17.5" cy="10.5" r="3"/><circle cx="11.5" cy="18" r="3"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
   <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
@@ -113,6 +114,7 @@
     <div class="nav-right">
       <button class="nav-btn nav-back" onclick="exitToLobby()" title="보드 목록으로"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg><span>나가기</span></button>
       <button class="nav-btn btn-slides" onclick="openSlideshow()" title="글을 한 장씩 크게 보기"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>슬라이드쇼</span></button>
+      <button class="nav-btn btn-opinions owner-only" onclick="openOpinions()" title="비슷한 의견끼리 묶어 보기"><svg class="ic" aria-hidden="true"><use href="#i-gather"/></svg><span>의견 모아 보기</span></button>
       <button class="nav-btn nav-icon-btn" onclick="openSidebar()" title="보드 설정"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>설정</span></button>
       <button class="nav-btn btn-share" onclick="openShareModal()"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg><span>공유</span></button>
     </div>
@@ -276,6 +278,7 @@
 
         <div class="share-save">
             <button class="share-action-btn slides-in-share" onclick="openSlideshow()"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>슬라이드쇼</span></button>
+            <button class="share-action-btn slides-in-share owner-only" onclick="openOpinions()"><svg class="ic" aria-hidden="true"><use href="#i-gather"/></svg><span>의견 모아 보기</span></button>
             <button class="share-action-btn" onclick="downloadImage()"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>이미지로 저장</span></button>
             <button class="share-action-btn" onclick="downloadPDF()"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span id="pdfTextWrap">PDF로 저장</span></button>
         </div>
@@ -409,11 +412,39 @@
         </select>
     </section>
 
+    <!-- 이 칸은 보드에 저장되지 않습니다 (updateSettings를 부르지 않음) -->
+    <section class="set-group" id="aiSettings">
+        <h3 class="set-title">AI 연결</h3>
+        <p class="set-hint ai-lead">‘의견 모아 보기’에서 비슷한 글을 묶을 때 써요. 선생님만 쓸 수 있어요.</p>
+        <form id="aiKeyForm" class="ai-key-row" autocomplete="off">
+            <input type="password" id="aiKeyInput" class="sb-input" placeholder="Claude API 키 (sk-ant-…)" aria-label="Claude API 키" autocomplete="off" spellcheck="false">
+            <button type="submit" class="btn btn-submit" id="aiConnectBtn">연결</button>
+        </form>
+        <div id="aiConnected" class="ai-key-row" hidden>
+            <p class="ai-status"><strong>연결됨</strong> <span id="aiKeyTail"></span></p>
+            <button type="button" class="btn btn-cancel" id="aiDisconnectBtn">연결 끊기</button>
+        </div>
+        <p class="set-hint ai-error" id="aiError" role="alert" hidden></p>
+        <div id="aiModelWrap" hidden>
+            <h3 class="set-title">정리 방식</h3>
+            <div class="seg" id="aiModel" role="radiogroup" aria-label="정리 방식">
+                <label class="seg-item"><input type="radio" name="aiModel" value="best"><span class="seg-face">꼼꼼하게</span></label>
+                <label class="seg-item"><input type="radio" name="aiModel" value="light"><span class="seg-face">싸고 빠르게</span></label>
+            </div>
+            <p class="set-hint" id="aiModelHint"></p>
+        </div>
+        <ul class="ai-notes">
+            <li>키는 <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude Console</a>에서 만들어요. Claude Pro 구독과 따로 쓴 만큼 요금이 나와요.</li>
+            <li>키와 묶은 결과는 이 브라우저에만 저장되고, 로그아웃하면 지워져요.</li>
+            <li>AI에는 보드 제목·설명, 섹션 이름과 글만 보내요. 쓴 사람 이름은 빼지만, 글 안에 적힌 이름은 남을 수 있어요.</li>
+        </ul>
+    </section>
+
     <button class="btn-text-danger" onclick="clearBoard()">이 보드의 글 모두 지우기</button>
   </div>
 </aside>
 
 <div id="toast" role="status"></div>
-<script type="module" src="app.js?v=20261223-6"></script>
+<script type="module" src="app.js?v=20261224-1"></script>
 </body>
 </html>

@@ -23,6 +23,10 @@
   * 보드 목록에서 섹션과 설정, 선생님이 쓴 글을 복사해 새 보드를 만듭니다. 학생 글·댓글·반응은 복사하지 않습니다.
 * **▶ 슬라이드쇼**
   * 글을 한 장씩 크게 보여 줍니다. 방향키·버튼·옆으로 밀기로 넘기고, 보는 동안 올라온 글과 댓글도 바로 반영됩니다.
+* **🫧 의견 모아 보기 (AI)**
+  * 비슷한 글끼리 묶고 짧게 요약해 새 창에 지도로 보여 줍니다. 줄이면 묶음 이름과 요약, 키우면 학생이 쓴 원문이 보입니다. 묶음 이름을 고치거나 글을 다른 묶음으로 옮길 수 있습니다.
+  * 방장만 쓸 수 있습니다. 설정의 `AI 연결`에 Claude API 키를 넣으면 자동으로 묶고, 키가 없으면 질문을 복사해 쓰던 AI 채팅에 붙여넣는 방법을 씁니다.
+  * API 키는 데이터베이스가 아니라 방장의 브라우저에만 저장되며 로그아웃하면 지워집니다. AI에는 보드 제목·설명·섹션 이름과 글만 보내고 쓴 사람 이름과 댓글은 보내지 않습니다.
 * **👆 완벽한 터치 호환 & 스마트 스크롤 엔진**
   * 태블릿 및 전자칠판의 터치 환경을 완벽 지원합니다.
   * 캔버스 모드에서 화면 가장자리로 포스트잇을 끌고 가면 자동으로 화면이 확장되는 **Edge-Panning 알고리즘**이 탑재되어 있습니다.
@@ -77,7 +81,7 @@ const MASTER_ADMIN_EMAIL = "teacher@gmail.com";
 ```
 
 ### 3. 배포
-`index.html`, `style.css`, `app.js` 3개의 파일을 동일한 폴더에 넣고 웹 서버(GitHub Pages, Vercel 등)에 업로드하면 즉시 사용할 수 있습니다.
+`index.html`, `style.css`, `app.js`, `ai.js`, `opinions.html`, `opinions.css`, `opinions.js`, `favicon.svg` 파일을 동일한 폴더에 넣고 웹 서버(GitHub Pages, Vercel 등)에 업로드하면 즉시 사용할 수 있습니다. 파일을 고쳐 다시 올릴 때는 `index.html`, `opinions.html`, `app.js`, `opinions.js`에 있는 `?v=` 값을 모두 같은 새 값으로 바꿔 주세요.
 
 <br>
 
@@ -88,6 +92,8 @@ const MASTER_ADMIN_EMAIL = "teacher@gmail.com";
  ┣ 📜 index.html          # 앱의 전체 뼈대 및 모달/뷰 UI 구조
  ┣ 📜 style.css           # 반응형 디자인, 테마, 애니메이션 스타일
  ┣ 📜 app.js              # Firebase 연동, 드래그/스크롤 알고리즘, PDF 엔진 등 핵심 비즈니스 로직
+ ┣ 📜 ai.js               # AI 연결(키 보관·요청)과 답 정리
+ ┣ 📜 opinions.html/.css/.js # 의견 모아 보기 새 창 (묶음 지도, 확대·축소, 고치기)
  ┣ 📜 database.rules.json # Realtime Database 보안 규칙 (콘솔에 게시하거나 CLI로 배포)
  ┣ 📜 storage.rules       # Firebase Storage 보안 규칙 (Blaze 전환 시 사용, 현재는 미사용)
  ┗ 📜 firebase.json       # 규칙 파일 배포 설정

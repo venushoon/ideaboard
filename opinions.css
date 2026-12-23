@@ -1,0 +1,81 @@
+/* 의견 모아 보기 (opinions.html). 색과 버튼은 style.css를 함께 씁니다 */
+body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--wall); }
+
+.op-head { display: flex; align-items: flex-start; gap: 24px; padding: 18px 28px 16px; background: #fff; box-shadow: var(--sh-note); z-index: 2; }
+.op-heading { flex: 1; min-width: 0; }
+.op-title { font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-overview { margin-top: 4px; max-width: 76ch; font-size: 1.08rem; line-height: 1.55; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.op-note { margin-top: 4px; font-size: .9rem; color: var(--ink-3); }
+.op-overview:empty, .op-note:empty { display: none; }
+
+.op-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.op-stage.panning { cursor: grabbing; }
+.op-stage.panning * { pointer-events: none; }
+.op-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+/* 묶음: 게시판 위에 나눠 둔 자리 */
+.op-group { position: absolute; border-radius: 14px; background: #d3e1d9; }
+.op-group.loose { background: transparent; box-shadow: inset 0 0 0 3px #b4c6bc; }
+.op-group-head { position: absolute; left: 0; right: 0; top: 0; padding: 20px 22px 0; }
+.op-group-title { display: block; width: 100%; padding: 0; border: none; background: none; text-align: left; font-family: var(--display); font-size: 27px; line-height: 1.25; color: var(--chalkboard-2); word-break: keep-all; overflow-wrap: anywhere; }
+.op-group-title .n { margin-left: 8px; font-family: 'Pretendard', sans-serif; font-size: 17px; font-weight: 700; color: var(--ink-3); white-space: nowrap; }
+.op-group-title:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.op-group-title:disabled { cursor: inherit; color: var(--ink-2); }
+.op-group-sum { margin-top: 6px; font-size: 16px; line-height: 1.5; color: var(--ink-2); word-break: keep-all; overflow-wrap: anywhere; }
+
+.op-memo { position: absolute; width: 240px; padding: 14px 16px; border: none; border-radius: var(--r-note); box-shadow: var(--sh-note); text-align: left; color: var(--ink); }
+.op-memo:hover { box-shadow: var(--sh-lift); }
+.op-memo-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; overflow: hidden; font-size: 17px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.op-memo img { display: block; width: 100%; height: 150px; object-fit: cover; border-radius: 3px; }
+.op-memo-tag { display: block; margin-top: 6px; font-size: 14px; color: var(--ink-3); }
+.op-memo-text + .op-memo-tag:empty { display: none; }
+
+/* 멀리서 볼 때: 글 대신 묶음 이름을 화면 글자 크기로 보여 줍니다 */
+.op-label { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 10px 14px; border: none; border-radius: 10px; background: transparent; text-align: center; color: var(--chalkboard-2); opacity: 0; pointer-events: none; overflow: hidden; transition: opacity .15s; }
+.op-label b { font-family: var(--display); font-weight: 400; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
+.op-label span { font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.op-label em { font-style: normal; font-size: 15px; line-height: 1.45; color: var(--ink-2); word-break: keep-all; overflow-wrap: anywhere; }
+.far .op-label { opacity: 1; pointer-events: auto; cursor: zoom-in; }
+.op-group-head, .op-memo { transition: opacity .15s; }
+.far .op-group-head { opacity: 0; pointer-events: none; }
+.far .op-memo { opacity: .26; box-shadow: none; }
+.far .op-memo > * { visibility: hidden; }
+
+.op-zoom { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 2px; padding: 5px; background: #fff; border-radius: 14px; box-shadow: var(--sh-lift); z-index: 3; }
+.op-zoom button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 46px; min-height: 44px; padding: 0 12px; border: none; border-radius: var(--r-ctl); background: transparent; color: var(--ink-2); font-size: .95rem; font-weight: 600; white-space: nowrap; }
+.op-zoom button:hover { background: var(--tint); color: var(--ink); }
+
+.op-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); display: flex; flex-direction: column; gap: 16px; padding: 18px 22px calc(22px + env(safe-area-inset-bottom)); overflow-y: auto; background: #fff; box-shadow: var(--sh-panel); z-index: 5; }
+.op-panel-head { display: flex; align-items: center; justify-content: space-between; }
+.op-panel-head h2 { font-family: var(--display); font-weight: 400; font-size: 1.45rem; }
+.op-full { padding: 18px; border-radius: var(--r-note); box-shadow: var(--sh-note); font-size: 1.2rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.op-full img { display: block; max-width: 100%; border-radius: 3px; }
+.op-full img + p { margin-top: 12px; }
+.op-panel label { display: block; margin-bottom: 6px; font-size: .95rem; font-weight: 600; color: var(--ink-2); }
+.op-panel textarea { min-height: 120px; line-height: 1.5; resize: vertical; }
+
+.op-start { position: fixed; inset: 0; display: flex; padding: 20px; overflow-y: auto; background: rgba(23,63,52,.42); z-index: 10; }
+.op-card { width: 100%; max-width: 520px; margin: auto; padding: 28px; background: #fff; border-radius: var(--r-panel); box-shadow: var(--sh-panel); }
+.op-card h2 { margin: 0 0 8px; font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1.3; }
+.op-card p { font-size: 1.02rem; line-height: 1.6; color: var(--ink-2); word-break: keep-all; }
+.op-card .btn-wrap { margin-top: 22px; flex-wrap: wrap; }
+.op-card ol { margin: 14px 0 0; padding-left: 22px; line-height: 1.6; } .op-card li + li { margin-top: 16px; }
+.op-card li .btn { margin-top: 8px; }
+.op-card a { color: var(--chalkboard); font-weight: 600; }
+.op-card textarea { margin-top: 8px; height: 130px; resize: vertical; }
+.op-card .op-error { color: var(--red); margin-top: 10px; }
+.op-bar { height: 6px; margin-top: 20px; border-radius: 6px; background: var(--tint); overflow: hidden; }
+.op-bar::after { content: ''; display: block; width: 35%; height: 100%; border-radius: 6px; background: var(--chalkboard); animation: opBar 1.6s ease-in-out infinite; }
+@keyframes opBar { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+
+@media (max-width: 700px) {
+  .op-head { gap: 10px; padding: 12px 14px; }
+  .op-title { font-size: 1.35rem; }
+  .op-overview { font-size: .98rem; max-height: 4.65em; overflow-y: auto; }
+  .op-head .btn { padding: 0 12px; } .op-head .btn span { display: none; }
+  .op-panel { top: auto; width: 100vw; max-height: 70vh; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .op-label, .op-group-head, .op-memo { transition: none; }
+  .op-bar::after { width: 100%; animation: none; opacity: .5; }
+}
